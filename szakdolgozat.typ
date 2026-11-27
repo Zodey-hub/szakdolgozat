@@ -195,7 +195,7 @@ Dolgozatom célja egy olyan, Rust nyelven írt webes keretrendszer megtervezése
 
 Mindkét könyvtár önálló, bármilyen projektben használható.
 A címben szereplő keretrendszeren ezért e két könyvtár együttesét értem: nem egyetlen, mindent magában foglaló csomagot, hanem egymástól függetlenül is használható építőelemeket, amelyekből egy webalkalmazás alapjai összerakhatók.
-A gyakorlati használhatóságukat egy bemutató alkalmazással igazolom: egy publikus weboldal, amelyen EPUB formátumú elektronikus könyvek között lehet keresni, illetve letölteni.
+A gyakorlati használhatóságukat egy bemutató alkalmazással igazolom: egy publikus weboldal, amelyen EPUB formátumú elektronikus könyvek között lehet keresni, illetve azokat letölteni.
 Az oldalakat az alkalmazás a szerveren állítja elő: a HTML-t a Rust nyelvben elterjedt builder-mintára épülő generátor hozza létre, a stílusokról pedig egy saját, a programba fordított stíluslap gondoskodik, így a böngészőnek kész oldalakat kell megjelenítenie, kliensoldali JavaScriptre pedig nincs is szükség.
 Az alkalmazást szándékosan egyszerűre tervezem, mert a dolgozat hangsúlya nem rajta, hanem az alatta lévő rétegek megvalósításán van.
 Feladata az, hogy a keretrendszer fő elemeit valós körülmények között használja.
@@ -332,8 +332,8 @@ Az operációs rendszer eseményfigyelő felületére épül (Linuxon ez az epol
 
 === A smol és építőelemei
 
-A Rustban széles körben használt aszinkron futtatókörnyezet a tokio @tokio, én azonban a lehető legkönnyebb futtatókörnyezetre törekedtem, ezért a HTTP-szerver futtatókörnyezetét a smol @smol építőelemeiből raktam össze.
-A smol maga is csak egy vékony réteg, amely kis, önálló crate-eket fog össze, ezek pedig a smol nélkül is használhatók.
+A Rustban széles körben használt aszinkron futtatókörnyezet a `tokio` @tokio, én azonban a lehető legkönnyebb futtatókörnyezetre törekedtem, ezért a HTTP-szerver futtatókörnyezetét a `smol` @smol építőelemeiből raktam össze.
+A `smol` maga is csak egy vékony réteg, amely kis, önálló crate-eket fog össze, ezek pedig a `smol` nélkül is használhatók.
 A szerver ezért csak azokra az építőelemekre épül, amelyekre valóban szüksége van, így a többi, például a fájlkezelés (`async-fs`) vagy a külső folyamatok indítása (`async-process`), a programba sem kerül be:
 
 - `async-executor`: a taskokat futtató executor @async-executor;
@@ -370,7 +370,7 @@ A `redb` egy tisztán Rustban írt, beágyazott kulcs--érték tároló, amely A
 A táblái a fájl lapjaiból (page) felépülő, kulcs szerint rendezett B+-fák, amelyek copy-on-write módon változnak: egy író tranzakció nem írja felül a meglévő lapokat, hanem a módosítottakról és a fölöttük lévőkről egészen a gyökérig új példányt készít, a véglegesítés (commit) pedig egy lépésben az új gyökérre állítja át az adatbázist.
 Így egy olvasó tranzakció végig a megnyitásakor érvényes gyökérből, vagyis az adatbázis egy rögzített pillanatképéből olvas, ezért a `redb` egy író mellett tetszőleges számú olvasót enged, és az olvasóknak nem kell az íróra várniuk.
 A táblákat a nevük azonosítja, a multimap táblákban pedig egy kulcshoz értékek rendezett halmaza tartozik.
-Bájtszelet (`&[u8]`) típusú kulcsoknál a `redb` a kulcsokat bájtonként, lexikografikusan hasonlítja össze, és egy kulcstartomány ebben a sorrendben járható be, erre épül az adatbázisréteg kulcskódolása (lásd az adatbázisréteg @sec:kodolas alfejezetét).
+Bájtszelet (`&[u8]`) típusú kulcsoknál a `redb` a kulcsokat bájtonként, lexikografikusan hasonlítja össze, és egy kulcstartomány ebben a sorrendben járható be, erre épül az adatbázisréteg kulcskódolása (lásd az adatbázisréteg @sec:kodolas. alfejezetét).
 
 Kézenfekvő választás lett volna a széles körben használt SQLite is @sqlite, de a célom itt is egy tisztán Rustban írt, minél könnyebb megoldás volt.
 A SQLite C nyelven íródott, így Rustból csak FFI-n (foreign function interface) keresztül, C-fordítást igénylő függőséggel érhető el, és a programba egy teljes SQL-motor kerülne, holott az adatbázisrétegnek lekérdezőnyelvre nincs szüksége.
@@ -435,7 +435,7 @@ Ez alapértelmezés szerint a folyamat számára elérhető logikai processzorok
 A szálak számát `NonZeroUsize` típusú érték adja meg, így a nulla szálszám a típus szintjén ki van zárva: az értéket a hívó állítja elő, a szervernek pedig már nem kell ellenőriznie.
 A `run` metódus visszatérési típusa `io::Result<Infallible>`, vagyis a metódus csak hibával térhet vissza.
 
-A @lst:pelda. kódrészlet egy teljes példán mutatja be a használatot: itt a kezelő egy `async fn`, amely maga végzi az útvonalválasztást, a szerver pedig négy munkaszálon, 64 MiB-os törzskorláttal indul el.
+A @lst:pelda. kódrészlet egy teljes példán mutatja be a használatot: itt a kezelő egy `async fn`, amely maga végzi az útvonalválasztást, a szerver pedig négy munkaszálon, 64~MiB-os törzskorláttal indul el.
 
 #figure(
   ```rust
@@ -546,8 +546,8 @@ Ha ugyanis az előző kérés egy teljes újabb kérést hagyott maga után a pu
 Ugyanez az ellenőrzési sorrend teszi lehetővé a kapcsolat tiszta lezárásának felismerését is: ha a kliens bontja a kapcsolatot (EOF), és a puffer üres, akkor két kérés között, szabályosan lépett ki; ha viszont maradt még feldolgozatlan adat a pufferben, akkor egy kérés közepén szakadt meg a kapcsolat, ami hibának számít.
 
 Az új adatok közvetlenül a puffer végére kerülnek.
-Mivel az `AsyncRead` csak inicializált memóriába enged írni, a puffert előbb 8 KiB-tal megnövelem -- az új területet nullákkal feltöltve --, ebbe olvasok a kapcsolatból, végül visszavágom a ténylegesen megérkezett bájtok végéig.
-A 8 KiB csak egy olvasás felső határa, maga a kérés ennél jóval nagyobb is lehet.
+Mivel az `AsyncRead` csak inicializált memóriába enged írni, a puffert előbb 8~KiB-tal megnövelem -- az új területet nullákkal feltöltve --, ebbe olvasok a kapcsolatból, végül visszavágom a ténylegesen megérkezett bájtok végéig.
+A 8~KiB csak egy olvasás felső határa, maga a kérés ennél jóval nagyobb is lehet.
 Ennek költsége az új terület nullázása minden olvasásnál, cserébe nincs szükség külön átmeneti pufferre és adatmozgatásra, és az `unsafe` kód is teljesen elkerülhető.
 A puffer így mindig csak érvényes, megérkezett bájtokat tartalmaz, amelyekből a fejléc és a törzs később másolás nélkül vágható ki.
 
@@ -626,11 +626,11 @@ A két méretkorlát a `ServerBuilder`-en állítható, a többi érték a köny
   table(
     columns: (1fr, auto, auto),
     table.header[Korlát][Érték][Túllépéskor],
-    [`max_head_bytes`: a kéréssor és a fejlécek mérete], [16 KiB], [`431 Request Header Fields Too Large`],
+    [`max_head_bytes`: a kéréssor és a fejlécek mérete], [16~KiB], [`431 Request Header Fields Too Large`],
     [`MAX_HEADERS`: a fejlécek száma], [64], [`400 Bad Request`],
-    [`max_body_bytes`: a törzs mérete], [1 MiB], [`413 Payload Too Large`],
-    [`IDLE_TIMEOUT`: várakozás a következő kérésre], [5 s], [a kapcsolat bontása],
-    [`CONNECTION_TIMEOUT`: egy kérés beolvasása vagy egy válasz kiírása], [30 s], [a kapcsolat bontása],
+    [`max_body_bytes`: a törzs mérete], [1~MiB], [`413 Payload Too Large`],
+    [`IDLE_TIMEOUT`: várakozás a következő kérésre], [5~s], [a kapcsolat bontása],
+    [`CONNECTION_TIMEOUT`: egy kérés beolvasása vagy egy válasz kiírása], [30~s], [a kapcsolat bontása],
   ),
   caption: [A szerver korlátai],
 ) <tbl:korlatok>
@@ -694,13 +694,13 @@ Az időzítő minden új kérés kezdetekor újraindul, így egy aktív kapcsola
       grid(
         columns: (state-width, gap) * 3 + (state-width,),
         align: center + horizon,
-        state(idle)[várakozás][legfeljebb 5 s],
+        state(idle)[várakozás][legfeljebb 5~s],
         step[első bájt],
-        state(busy)[a kérés beolvasása][legfeljebb 30 s],
+        state(busy)[a kérés beolvasása][legfeljebb 30~s],
         step[kérés kész],
         state(luma(225))[a kezelő fut][nincs időkorlát],
         step[válasz kész],
-        state(busy)[a válasz kiírása][legfeljebb 30 s],
+        state(busy)[a válasz kiírása][legfeljebb 30~s],
         grid.cell(colspan: 7, pad(x: state-width / 2)[
           #box(width: 100%, height: 10pt, stroke: (left: 0.5pt, right: 0.5pt, bottom: 0.5pt))[
             #place(dx: -3.5pt, dy: -3.5pt, text(size: 7pt)[▲])
@@ -925,9 +925,9 @@ A kódolás a fájlformátum része, így bármilyen későbbi módosítása ér
 
 === Számok
 
-Az egész számok natív -- a legtöbb architektúrán little-endian -- ábrázolása önmagában nem rendezéstartó, mivel ebben a legkisebb helyiértékű bájt áll elöl.
+Az egész számok natív -- a legtöbb architektúrán little-endian -- ábrázolása önmagában nem rendezéstartó, mivel ebben a legkisebb helyi értékű bájt áll elöl.
 A @tbl:endian. táblázat bal oldalán látható, hogy egy `u16` mező 18, 256 és 300 értékei a natív bájtjaik alapján 256, 18, 300 sorrendbe kerülnének, így egy 0 és 100 közötti tartománylekérdezés mindhárom rekordot visszaadná.
-Az `enc` ezért az előjel nélküli egészeket big-endian sorrendben kódolja, ahol a legnagyobb helyiértékű bájt kerül előre, így a bájtok sorrendje megegyezik a számok nagyság szerinti sorrendjével.
+Az `enc` ezért az előjel nélküli egészeket big-endian sorrendben kódolja, ahol a legnagyobb helyi értékű bájt kerül előre, így a bájtok sorrendje megegyezik a számok nagyság szerinti sorrendjével.
 #figure(
   table(
     columns: 4,
@@ -1049,7 +1049,7 @@ A `find` valójában olyan tartománylekérdezés, amelynek alsó és felső hat
 #h(1.5em)
 
 Minden lekérdezés egyetlen olvasó tranzakcióban fut, amely a `redb` pillanatkép-izolációja miatt az adatbázis egy rögzített állapotát látja, így az indextábla és a sortábla a bejárás alatt végig összhangban van.
-Ha egy indexbejegyzés ennek ellenére nem létező rekordra mutat, az nem egy egyidejű törlés következménye, hanem sérült fájlé vagy elmaradt index-újraépítésé (lásd a @sec:sema alfejezetet), ezért a könyvtár ilyenkor `Corrupt` hibát ad.
+Ha egy indexbejegyzés ennek ellenére nem létező rekordra mutat, az nem egy egyidejű törlés következménye, hanem sérült fájlé vagy elmaradt index-újraépítésé (lásd az @sec:sema. alfejezetet), ezért a könyvtár ilyenkor `Corrupt` hibát ad.
 
 A lekérdezések egy kész `Vec`-et adnak vissza, nem iterátort.
 Egy iterátornak ugyanis kölcsönöznie kellene az olvasó tranzakciót, így a hívónak a feldolgozás végéig életben kellene tartania azt, és a tranzakció élettartam-paramétere a publikus API-ban is megjelenne.
@@ -1105,7 +1105,7 @@ Mivel a könyvtár sémaverziót nem tárol, a változást a hívónak kell jele
 
 Ha csak az `index_keys` változik, például egy index kulcsai ezentúl kisbetűsített értékből képződnek, a meglévő indextáblák még a régi kulcsokat tartalmazzák.
 Ilyenkor a `rebuild_indexes` metódust kell meghívni, amely egy tranzakcióban eldobja a típus összes indextábláját, majd a tárolt rekordokból újraépíti őket.
-Ezt a típus minden további írása előtt meg kell tenni, mert a felülírás és a törlés a régi bejegyzéseket az aktuális `index_keys` alapján keresi meg (lásd a @sec:iras alfejezetet).
+Ezt a típus minden további írása előtt meg kell tenni, mert a felülírás és a törlés a régi bejegyzéseket az aktuális `index_keys` alapján keresi meg (lásd az @sec:iras. alfejezetet).
 Enélkül a könyvtár az új kulcsokat próbálná törölni, a régiek pedig árva bejegyzésként a fájlban maradnának: hibás találatot adnának, vagy ha a rekordjuk közben törlődött, `Corrupt` hibát okoznának.
 
 Ha a rekordtípus szerkezete változik, a `migrate::<Old, New>` metódust kell lefuttatni.
@@ -1286,7 +1286,7 @@ Mivel ugyanaz az URL kétféle választ adhat, minden oldal válaszába `Vary: A
 Így egy új oldalhoz csak egy struktúrát és a `Page` trait két metódusát kell megírni, a JSON-forma magától adódik.
 A hibaoldalak is ugyanígy készülnek: a 404-es és az 500-as oldal csak a `status` metódust írja felül, így egy szkript a hibát is JSON-formában kapja meg.
 
-A HTML-t a `build_html` könyvtár @build-html builder mintájával állítom elő: az elemeket egymásra láncolt metódushívások (`with_attribute`, `with_html`, `with_paragraph`) építik fel, a végén pedig a `to_html_string` alakítja őket szöveggé.
+A HTML-t a `build_html` könyvtár @build-html builder-mintájával állítom elő: az elemeket egymásra láncolt metódushívások (`with_attribute`, `with_html`, `with_paragraph`) építik fel, a végén pedig a `to_html_string` alakítja őket szöveggé.
 Sablonnyelvre és külön sablonfájlokra így nincs szükség, az oldalak szerkezete közönséges Rust-kód, amelyet a fordító ellenőriz.
 A könyvtár a beillesztett szövegben magától nem cseréli le a HTML-ben különleges jelentésű karaktereket (például a `<` jelet), a megjelenített adatok -- a cím, a szerzők, a leírás -- viszont mind az EPUB-fájlokból jönnek, amelyeket bárki elkészíthetett.
 Ezért minden ilyen szöveget a könyvtár `escape_html` függvényén vezetek át, mielőtt az oldalba kerül, így egy `<script>` elemet tartalmazó cím sem futtathat kódot a látogató böngészőjében (XSS).
@@ -1429,7 +1429,7 @@ A csúcsot 64--256 kapcsolatnál éri el a szerver: kevesebb kapcsolatnál a ké
       lq.diagram(
         width: 6cm,
         height: 3.5cm,
-        title: [nagy válasz (1 MiB)],
+        title: [nagy válasz (1~MiB)],
         xlabel: [kapcsolatok],
         ylabel: [GiB/s],
         xscale: "log",
@@ -1475,7 +1475,7 @@ Ennek nagyobbik része a bemeneti puffer, amelyet a szerver minden olvasás elő
       lq.diagram(
         width: 6cm,
         height: 3.5cm,
-        title: [csúcs terhelés alatt (3 szál)],
+        title: [csúcsterhelés alatt (3 szál)],
         xlabel: [kapcsolatok],
         ylabel: [RSS (MiB)],
         xscale: "log",
