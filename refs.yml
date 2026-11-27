@@ -173,6 +173,8 @@ anyhow:
 cargo-book:
   type: Book
   title: The Cargo Book
+  author:
+    name: "The Cargo Team"
   url:
     value: https://doc.rust-lang.org/cargo/
     date: 2026-11-26
@@ -216,7 +218,8 @@ rfc9110:
 
 sqlite:
   type: Web
-  title: SQLite
+  title: SQLite Home Page
+  author: "Hipp, D. Richard"
   url:
     value: https://sqlite.org/
     date: 2026-11-26
@@ -256,6 +259,15 @@ serde:
   url:
     value: https://github.com/serde-rs/serde
     date: 2026-11-26
+
+serde-json:
+  type: Repository
+  title: "serde_json: Strongly typed JSON library for Rust"
+  author: ["Tryzelaar, Erick", "Tolnay, David"]
+  version: 1.0.154
+  url:
+    value: https://github.com/serde-rs/json
+    date: 2026-11-27
 
 log:
   type: Repository

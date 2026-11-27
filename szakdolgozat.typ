@@ -25,7 +25,7 @@
 #set text(font: "Times New Roman", size: 12pt, lang: "hu", hyphenate: false)
 #set par(justify: true, first-line-indent: 1.5em, spacing: 0.6em)
 #set list(indent: 1.5em)
-#set figure(numbering: n => numbering("1.1", counter(heading).get().first() - 3, n)) // -3 a Tartalmi összefoglaló, a Tartalomjegyzék és a Bevezetés miatt
+#set figure(numbering: n => numbering("1.1", counter(heading).get().first() - 4, n)) // -4 a Feladatkiírás, a Tartalmi összefoglaló, a Tartalomjegyzék és a Bevezetés miatt
 #set ref(supplement: none)
 
 #show heading.where(level: 1): set heading(numbering: none)
@@ -40,6 +40,7 @@
 #show figure.where(kind: raw): set figure(supplement: [kódrészlet])
 #show figure.caption: it => context [#it.counter.display(it.numbering). #it.supplement#it.separator#it.body] // magyarosan: „2.1. ábra: …”
 
+#show outline: set block(spacing: 0.6em)
 #show outline.entry: set text(size: 11pt)
 #show bibliography: set text(size: 10pt)
 #show raw: set text(font: "JetBrains Mono")
@@ -99,6 +100,12 @@
 #pagebreak()
 #counter(page).update(1)
 
+// ---------- Feladatkiírás ----------
+
+= Feladatkiírás
+
+#pagebreak()
+
 // ---------- Tartalmi összefoglaló ----------
 
 = Tartalmi összefoglaló
@@ -123,12 +130,13 @@ A felhasználói felület szerveroldalon renderelődik: az oldalakat builder-min
 == Alkalmazott eszközök, módszerek
 
 - Programozási nyelv: Rust
-- Aszinkron futtatókörnyezet: a smol építőelemei (async-executor, async-io, async-net)
+- Aszinkron futtatókörnyezet: a smol építőelemei
 - HTTP-szerver: http, httparse, bytes
 - Adatbázis: redb, rkyv
 - Felhasználói felület: build_html, saját stíluslap
 - EPUB-feldolgozás: epub
-- JSON-kimenet: serde
+- JSON-kimenet: serde, serde_json
+- Mérések: wrk
 - Verziókezelés: Git
 
 == Elért eredmények
@@ -137,11 +145,11 @@ Mindkét könyvtár elkészült, és tiny-http-server, illetve tiny-database né
 A mérések szerint a fordítási profil beállításai a minimális szerver futtatható állományát 909~KiB-ról 512~KiB-ra csökkentették úgy, hogy közben a program gyorsabb is lett.
 A szerver egy munkaszálon másodpercenként kb. 223~ezer, három munkaszálon 552~ezer kis kérést szolgál ki, induláskor 2,4~MiB memóriát használ, és ehhez egy tétlen kapcsolat csak 11,2~KiB-ot ad hozzá.
 Az adatbázisrétegben a kötegelt írás egy kis rekordot 44-szer gyorsabban ír ki, mint az egyenkénti, a zero-copy olvasás pedig a nagy rekordokból álló tábla bejárását 2,7-szer gyorsítja.
-Kevés találatnál az indexes keresés akár 60-szor gyorsabb a teljes tábla bejárásánál.
+Kevés találatnál az indexes keresés 26--60-szor gyorsabb a teljes tábla bejárásánál.
 
 == Kulcsszavak
 
-Rust, webes keretrendszer, HTTP-szerver, zero-copy szerializáció, beágyazott adatbázis, teljesítményoptimalizálás
+Rust, webes keretrendszer, HTTP-szerver, zero-copy szerializáció, beágyazott adatbázis, teljesítmény- és méretoptimalizálás
 
 #pagebreak()
 
@@ -163,7 +171,7 @@ Az általánosság érdekében bevezetett absztrakciós rétegek futásidőben k
 Egy kisebb, jól körülhatárolt feladatot ellátó webalkalmazásnál a keretrendszer képességeinek nagy része kihasználatlan marad, a velük járó többletterhet viszont az alkalmazás ugyanúgy viseli.
 
 A Rust nyelv jó alapot ad ahhoz, hogy ez a kompromisszum újragondolható legyen.
-Futásidejű környezet és szemétgyűjtő nélkül, a C és a C++ nyelvhez hasonló teljesítményű gépi kódra fordul, a memóriabiztonságot pedig fordítási időben garantálja (@rust-book).
+Futásidejű környezet és szemétgyűjtő nélkül, a C és a C++ nyelvhez hasonló teljesítményű gépi kódra fordul, a memóriabiztonságot pedig fordítási időben garantálja @rust-book.
 Az ökoszisztéma ráadásul erősen moduláris: egy webes rendszer alsó rétegei kicsi, egyetlen feladatra összpontosító könyvtárakból is felépíthetők anélkül, hogy egy teljes keretrendszert kellene átvenni.
 A függőségek száma önmagában nem hátrány: a jól megválogatott, kis könyvtárak párhuzamosan fordíthatók, külön-külön cserélhetők, és az alkalmazásba csak az kerül be, amire valóban szükség van.
 Dolgozatom kiinduló kérdése ezért az, hogy milyen teljesítmény és méret érhető el, ha a webalkalmazás alapjait -- a HTTP-szervert, az adattárolást és a felület előállítását -- nem kész keretrendszer adja, hanem kifejezetten erre a célra tervezett, gondosan megválogatott, kis könyvtárakra épülő saját megoldás.
@@ -178,7 +186,7 @@ Dolgozatom célja egy olyan, Rust nyelven írt webes keretrendszer megtervezése
 
 #par(first-line-indent: 0em)[A munkám két fő területet ölel fel:]
 
-- *HTTP-szerver:* A hálózati réteget a nulláról írom meg, a smol aszinkron futtatókörnyezet építőelemeire (async-executor, async-io, async-net) építve.
+- *HTTP-szerver:* A hálózati réteget a nulláról írom meg, a smol aszinkron futtatókörnyezet építőelemeire építve.
   A protokoll kezeléséhez csak három kis könyvtárat használok: a kérések elemzéséhez a httparse-ot, a protokoll alapvető típusainak leírásához a http-t, a bájtpufferekhez pedig a bytes-ot, így elkerülöm a nagy webes keretrendszerek többletterhét.
 - *Adatbázisréteg:* Az adatok tárolására saját adatbázisréteget készítek, amely a redb beágyazott kulcs--érték tárolóra és az rkyv zero-copy szerializációs keretrendszerre épül.
   A tárolt rekordok deszerializálás és másolás nélkül, közvetlenül Rust-struktúraként is olvashatók: a nyers bájtokat csak validálni kell, új memóriaterületet nem kell foglalni számukra.
@@ -190,12 +198,12 @@ A címben szereplő keretrendszeren ezért e két könyvtár együttesét értem
 A gyakorlati használhatóságukat egy bemutató alkalmazással igazolom: egy publikus weboldal, amelyen EPUB formátumú elektronikus könyvek között lehet keresni, illetve letölteni.
 Az oldalakat az alkalmazás a szerveren állítja elő: a HTML-t a Rust nyelvben elterjedt builder-mintára épülő generátor hozza létre, a stílusokról pedig egy saját, a programba fordított stíluslap gondoskodik, így a böngészőnek kész oldalakat kell megjelenítenie, kliensoldali JavaScriptre pedig nincs is szükség.
 Az alkalmazást szándékosan egyszerűre tervezem, mert a dolgozat hangsúlya nem rajta, hanem az alatta lévő rétegek megvalósításán van.
-Feladata az, hogy a keretrendszer valamennyi elemét valós körülmények között használja.
+Feladata az, hogy a keretrendszer fő elemeit valós körülmények között használja.
 
 A kitűzött célok teljesülését mérésekkel ellenőrzöm.
 Nem célom más keretrendszerekkel versenyezni, ezért a mérések magára a két elkészült könyvtárra irányulnak, és három kérdésre keresnek választ:
 
-- *Méret:* Mekkora a lefordított futtatható állomány, és az egyes tervezési és fordítási döntések mennyivel járulnak hozzá a méret csökkenéséhez.
+- *Méret:* Mekkora a lefordított futtatható állomány, és az egyes fordítási beállítások mennyivel csökkentik a méretét.
 - *Teljesítmény:* Milyen áteresztőképességgel és memóriahasználattal szolgálja ki a kéréseket a HTTP-szerver, és milyen gyorsan ír és olvas az adatbázisréteg.
 - *A tervezési döntések hatása:* Mennyit számítanak a gyakorlatban a keretrendszer kulcsfontosságú megoldásai, például a zero-copy olvasás a hagyományos deszerializáláshoz képest.
 
@@ -204,9 +212,9 @@ Nem célom más keretrendszerekkel versenyezni, ezért a mérések magára a ké
 #par(first-line-indent: 0em)[A dolgozat a következő fejezetekből áll:]
 
 - *Felhasznált technológiák:* Áttekintem a munka elméleti és eszközbeli alapjait: a Rust nyelv tulajdonságait, az aszinkron programozási modellt, a HTTP/1.1 protokollt, a beágyazott adattárolást és zero-copy szerializációt, valamint a felhasznált könyvtárakat.
-- *A HTTP-szerver:* Bemutatom a nulláról írt szervert: a kérések beolvasását és feldolgozását, a védelmi korlátokat és időkorlátokat, a válasz kiírását, valamint a hibakezelési elveket.
-- *Az adatbázisréteg:* Ismertetem a redb és az rkyv együttes használatát, a tárolt adatok modelljét és a programozói felületet.
-- *A bemutató alkalmazás:* Leírom az EPUB-kereső és -letöltő oldalt: a funkciókat, a felépítést, a szerveroldali megjelenítést, valamint az alkalmazás üzemeltetését.
+- *A HTTP-szerver:* Bemutatom a nulláról írt szervert: a hatókörét és a programozói felületét, a munkaszálak és a kapcsolatok kezelését, a kérések beolvasását és a zero-copy fejlécelemzést, a védelmi korlátokat és időkorlátokat, a válasz kiírását, valamint a hibakezelési elveket.
+- *Az adatbázisréteg:* Ismertetem a rekordok és az indexek modelljét, a rendezéstartó kulcskódolást, az írást és a tranzakciókat, a zero-copy olvasást és a validálást, valamint a sémaváltozás és a hibák kezelését.
+- *A bemutató alkalmazás:* Leírom az EPUB-kereső és -letöltő oldalt: a felépítését, a könyvek indexelését és a keresést, a borítóképek és a letöltés kiszolgálását, a szerveroldali megjelenítést, valamint az üzemeltetést.
 - *Mérések és kiértékelés:* Bemutatom a méréseket és eredményeiket a futtatható állomány méretéről, a teljesítményről és a memóriahasználatról, valamint a kulcsfontosságú tervezési döntések hatásáról.
 - *Összefoglalás:* Értékelem az elért eredményeket és a rendszer korlátait, és felvázolom a továbbfejlesztési lehetőségeket.
 
@@ -223,11 +231,11 @@ Nem célom más keretrendszerekkel versenyezni, ezért a mérések magára a ké
 === Memóriakezelés és biztonság
 
 A Bevezetésben már említettem, hogy a Rust szemétgyűjtő nélkül, mégis fordítási időben garantálja a memóriabiztonságot.
-Ezt a tulajdonjog (ownership) szabályai teszik lehetővé (@rust-book): minden értéknek pontosan egy tulajdonosa van, és amikor a tulajdonos kikerül a hatóköréből, az érték memóriája azonnal felszabadul.
+Ezt a tulajdonjog (ownership) szabályai teszik lehetővé @rust-book: minden értéknek pontosan egy tulajdonosa van, és amikor a tulajdonos kikerül a hatóköréből, az érték memóriája azonnal felszabadul.
 Ha egy függvénynek csak használnia kell egy értéket, elég kölcsönkérnie egy referencián keresztül.
 Ilyenkor egy értékre egyszerre vagy tetszőleges számú megosztott (`&T`), vagy pontosan egy módosítható (`&mut T`) referencia mutathat.
 Ennek betartását a fordító egy része, a borrow checker ellenőrzi, az élettartamok (lifetimes) segítségével pedig azt is, hogy egy referencia ne élje túl azt az értéket, amelyre mutat.
-Az élettartam egy függvény vagy típus aláírásában is megjelenhet, ha a visszaadott érték egy másik értéket kölcsönöz.
+Az élettartam egy függvény aláírásában is megjelenhet, ha a visszaadott érték egy másik értéket kölcsönöz.
 Ahol a fordító nem tudja igazolni egy művelet biztonságát, ott a programozó egy `unsafe` blokkban maga vállalja érte a felelősséget; a két könyvtár és a bemutató alkalmazás saját kódjában ilyen blokk nincs.
 
 Ugyanezek a szabályok a szálak közötti adatmegosztást is biztonságossá teszik.
@@ -248,11 +256,11 @@ A hiányozható értéket az `Option<T>` (`Some` vagy `None`), a meghiúsulható
 A `?` operátor ezt a vizsgálatot rövidíti le: `Ok` esetén kicsomagolja az értéket, `Err` esetén pedig azonnal visszatér a függvényből, és a hibát a hívónak adja tovább.
 A programhibát a pánik (panic) jelzi, amely alapértelmezés szerint visszabontja a szál vermét, majd leállítja a szálat; pánikot okoz az `unwrap` is, ha `None`-t vagy `Err`-t kellene kicsomagolnia.
 A hibatípusok megírását két külső könyvtár könnyíti meg.
-A HTTP-szerver és az adatbázisréteg a `thiserror` (@thiserror) `derive` makrójával definiálja a saját hibatípusát, a bemutató alkalmazás viszont a hibákat csak naplózza, ezért ott az `anyhow` (@anyhow) általános hibatípusa a kényelmesebb, amely bármilyen hibát befogad.
+A HTTP-szerver és az adatbázisréteg a `thiserror` @thiserror `derive` makrójával definiálja a saját hibatípusát, a bemutató alkalmazás viszont a hibákat csak naplózza, ezért ott az `anyhow` @anyhow általános hibatípusa a kényelmesebb, amely bármilyen hibát befogad.
 
 === Cargo és a fordítási profilok
 
-A Rust-programok fordítását és függőségeik kezelését a Cargo végzi (@cargo-book).
+A Rust-programok fordítását és függőségeik kezelését a Cargo végzi @cargo-book.
 A fordítás egysége a crate (könyvtár vagy futtatható program), amelynek függőségeit a `Cargo.toml` fájl sorolja fel, a Cargo pedig a crates.io központi tárolójából tölti le őket; a dolgozat két könyvtárát is itt tettem közzé.
 Egy crate a képességei egy részét feature-ök mögé rejtheti, amelyeket a felhasználója fordításkor kapcsolhat be.
 Ha ugyanazt a crate-et több függőség is használja, a Cargo csak egyszer fordítja le, az összes igényelt feature egyesítésével, így egy feature bekapcsolása a crate minden felhasználójára hat.
@@ -274,7 +282,7 @@ Ennek ára, hogy a taskok csak a várakozási pontjaikon adják át a vezérlés
 
 === Future, executor és reaktor
 
-Az aszinkron modellt a Rust a `Future` trait köré építi (@rust-book).
+Az aszinkron modellt a Rust a `Future` trait köré építi @rust-book.
 Egy future olyan számítás, amelynek az eredménye később áll elő: a `poll` metódusa `Poll::Ready` értékkel tér vissza, ha az eredmény elkészült, és `Poll::Pending`-gel, ha még várni kell rá.
 Utóbbi esetben a future elmenti a kapott `Waker`-t, és ezen keresztül jelzi, amikor érdemes újra meghívni.
 Future-t ritkán kell kézzel írni: az `async fn` egy future-t ad vissza, amelynek törzsében az `.await` megvárja egy másik future eredményét, a fordító pedig az egészet állapotgéppé alakítja, amelynek állapotai az `.await` pontok, így a kód a blokkolóhoz hasonlóan egymás utáni lépésekként olvasható.
@@ -324,15 +332,15 @@ Az operációs rendszer eseményfigyelő felületére épül (Linuxon ez az epol
 
 === A smol és építőelemei
 
-A Rustban széles körben használt aszinkron futtatókörnyezet a tokio (@tokio), én azonban a lehető legkönnyebb keretrendszerre törekedtem, ezért a HTTP-szerver futtatókörnyezetét a smol (@smol) építőelemeiből raktam össze.
+A Rustban széles körben használt aszinkron futtatókörnyezet a tokio @tokio, én azonban a lehető legkönnyebb futtatókörnyezetre törekedtem, ezért a HTTP-szerver futtatókörnyezetét a smol @smol építőelemeiből raktam össze.
 A smol maga is csak egy vékony réteg, amely kis, önálló crate-eket fog össze, ezek pedig a smol nélkül is használhatók.
-A szerver ezért csak arra az öt építőelemre épül, amelyekre valóban szüksége van, így a többi, például a fájlkezelés (`async-fs`) vagy a külső folyamatok indítása (`async-process`), a programba sem kerül be:
+A szerver ezért csak azokra az építőelemekre épül, amelyekre valóban szüksége van, így a többi, például a fájlkezelés (`async-fs`) vagy a külső folyamatok indítása (`async-process`), a programba sem kerül be:
 
-- `async-executor`: a taskokat futtató executor (@async-executor);
-- `async-io`: a reaktor, az időzítők (`Timer`) és a `block_on` függvény, amely egy future-t az aktuális szálon futtat a befejeződéséig (@async-io);
-- `async-net`: aszinkron hálózati típusok, például a kapcsolatokat fogadó `TcpListener` (@async-net);
-- `futures-lite`: az aszinkron olvasás és írás traitjei (`AsyncRead`, `AsyncWrite`) és future-öket kombináló segédfüggvények (@futures-lite);
-- `async-channel`: aszinkron csatornák taskok és szálak között (@async-channel).
+- `async-executor`: a taskokat futtató executor @async-executor;
+- `async-io`: a reaktor, az időzítők (`Timer`) és a `block_on` függvény, amely egy future-t az aktuális szálon futtat a befejeződéséig @async-io;
+- `async-net`: aszinkron hálózati típusok, például a kapcsolatokat fogadó `TcpListener` @async-net;
+- `futures-lite`: az aszinkron olvasás és írás traitjei (`AsyncRead`, `AsyncWrite`) és future-öket kombináló segédfüggvények @futures-lite;
+- `async-channel`: aszinkron csatornák taskok és szálak között @async-channel.
 
 #h(1.5em)
 
@@ -342,13 +350,13 @@ Az új és a felébresztett taskok egy közös sorba kerülnek, ahonnan a szála
 
 == A HTTP/1.1 protokoll
 
-A HTTP/1.1 szöveges, kérés--válasz alapú protokoll, amelynek jelentését az RFC 9110 (@rfc9110), üzenetformátumát pedig az RFC 9112 írja le (@rfc9112).
+A HTTP/1.1 szöveges, kérés--válasz alapú protokoll, amelynek jelentését az RFC 9110 @rfc9110, üzenetformátumát pedig az RFC 9112 írja le @rfc9112.
 Egy kérés a kéréssorral kezdődik, amely a metódust (például `GET`), a kérés célját -- jellemzően egy útvonalat a lekérdezési paraméterekkel -- és a protokoll verzióját tartalmazza.
 Ezt soronként egy-egy `Név: érték` alakú fejlécmező követi, majd egy üres sor, végül a törzs, ha van.
 A válasz ugyanígy épül fel, csak az első sora egy háromjegyű állapotkódot tartalmaz: a 2xx siker, a 4xx a kliens, az 5xx pedig a szerver hibáját jelzi.
 
-A TCP-kapcsolat csak bájtok folyamát szállítja, üzenethatárok nélkül (@rfc9293), ezért az üzenetnek magának kell jeleznie, hol ér véget.
-A fejléc végét az üres sor jelzi, a törzs hosszát pedig a `Content-Length` fejléc vagy a `Transfer-Encoding: chunked` fejléccel jelzett darabolt átvitel adja meg; ha egyik sincs, a kérésnek nincs törzse.
+A TCP-kapcsolat csak bájtok folyamát szállítja, üzenethatárok nélkül @rfc9293, ezért az üzenetnek magának kell jeleznie, hol ér véget.
+A fejléc végét az üres sor jelzi, a törzs végét pedig a `Content-Length` fejlécben megadott hossz vagy a `Transfer-Encoding: chunked` fejléccel jelzett darabolt átvitel záró darabja; ha egyik sincs, a kérésnek nincs törzse.
 A HTTP/1.1 kapcsolatai alapértelmezés szerint tartósak (keep-alive), így egy kapcsolaton egymás után több kérés is érkezhet, akár az előző válasz megvárása nélkül is (pipelining).
 
 == Beágyazott adattárolás
@@ -358,13 +366,13 @@ A HTTP/1.1 kapcsolatai alapértelmezés szerint tartósak (keep-alive), így egy
 Egy kliens--szerver adatbázis-kezelő, például a PostgreSQL, önálló folyamatként fut, és az alkalmazás hálózati kapcsolaton keresztül küldi neki a lekérdezéseit.
 A beágyazott adatbázis ezzel szemben egy könyvtár, amely az alkalmazás folyamatán belül fut, és az adatokat egy helyi fájlban tárolja, így nincs külön üzemeltetendő adatbázisszerver, egy lekérdezés pedig egyszerű függvényhívás.
 
-A `redb` egy tisztán Rustban írt, beágyazott kulcs--érték tároló, amely ACID-tranzakciókat nyújt (@redb).
+A `redb` egy tisztán Rustban írt, beágyazott kulcs--érték tároló, amely ACID-tranzakciókat nyújt @redb.
 A táblái a fájl lapjaiból (page) felépülő, kulcs szerint rendezett B+-fák, amelyek copy-on-write módon változnak: egy író tranzakció nem írja felül a meglévő lapokat, hanem a módosítottakról és a fölöttük lévőkről egészen a gyökérig új példányt készít, a véglegesítés (commit) pedig egy lépésben az új gyökérre állítja át az adatbázist.
 Így egy olvasó tranzakció végig a megnyitásakor érvényes gyökérből, vagyis az adatbázis egy rögzített pillanatképéből olvas, ezért a `redb` egy író mellett tetszőleges számú olvasót enged, és az olvasóknak nem kell az íróra várniuk.
 A táblákat a nevük azonosítja, a multimap táblákban pedig egy kulcshoz értékek rendezett halmaza tartozik.
 Bájtszelet (`&[u8]`) típusú kulcsoknál a `redb` a kulcsokat bájtonként, lexikografikusan hasonlítja össze, és egy kulcstartomány ebben a sorrendben járható be, erre épül az adatbázisréteg kulcskódolása (lásd az adatbázisréteg @sec:kodolas alfejezetét).
 
-Kézenfekvő választás lett volna a széles körben használt SQLite is (@sqlite), de a célom itt is egy tisztán Rustban írt, minél könnyebb megoldás volt.
+Kézenfekvő választás lett volna a széles körben használt SQLite is @sqlite, de a célom itt is egy tisztán Rustban írt, minél könnyebb megoldás volt.
 A SQLite C nyelven íródott, így Rustból csak FFI-n (foreign function interface) keresztül, C-fordítást igénylő függőséggel érhető el, és a programba egy teljes SQL-motor kerülne, holott az adatbázisrétegnek lekérdezőnyelvre nincs szüksége.
 A `redb` ráadásul típusos Rust API-t ad, amelynek helyes használatát a fordító ellenőrzi, míg egy SQL-lekérdezés hibája csak futásidőben derül ki.
 
@@ -372,11 +380,11 @@ A `redb` ráadásul típusos Rust API-t ad, amelynek helyes használatát a ford
 
 A hagyományos deszerializálás, például egy JSON-dokumentum beolvasása, a tárolt bájtokból új értéket épít fel, vagyis minden sztringnek és vektornak memóriát foglal, és átmásolja bele a tartalmát.
 A zero-copy szerializáció ehelyett úgy rendezi el a bájtokat, hogy azok átalakítás nélkül, közvetlenül adatszerkezetként legyenek olvashatók.
-Az `rkyv` (@rkyv) ehhez a `derive` makróval minden típushoz egy archivált párt generál (a `User` típushoz például egy `ArchivedUser`-t), amelynek memóriabeli elrendezése maga a tárolt formátum.
+Az `rkyv` @rkyv ehhez a `derive` makróval minden típushoz egy archivált párt generál (a `User` típushoz például egy `ArchivedUser`-t), amelynek memóriabeli elrendezése maga a tárolt formátum.
 Ebben a `String` helyén `ArchivedString`, a `Vec<T>` helyén `ArchivedVec` áll, az egészek pedig rögzített, alapértelmezés szerint little-endian bájtsorrenddel tárolódnak.
-Mivel egy közönséges mutató abszolút memóriacímet tartalmaz, amely minden betöltéskor más volna, az archivált típusok relatív eltolást tárolnak, vagyis azt, hogy az adat hány bájttal a mező után kezdődik.
+Mivel egy közönséges mutató abszolút memóriacímet tartalmaz, amely minden betöltéskor más volna, az archivált típusok relatív eltolást tárolnak, vagyis azt, hogy az adat hány bájtnyira kezdődik a mező saját helyétől.
 Ez akárhová kerülnek is a bájtok, érvényes marad, így például az `ArchivedString` közvetlenül a pufferből, `&str`-ként olvasható.
-Egy sérült bájtsorozat eltolásai viszont a pufferen kívülre is mutathatnának, ezért az `rkyv` a `bytecheck` könyvtárral (@bytecheck) a hozzáférés előtt validálja a bájtokat, az ellenőrzés nélküli hozzáférés pedig `unsafe`.
+Egy sérült bájtsorozat eltolásai viszont a pufferen kívülre is mutathatnának, ezért az `rkyv` a `bytecheck` könyvtárral @bytecheck a hozzáférés előtt validálja a bájtokat, az ellenőrzés nélküli hozzáférés pedig `unsafe`.
 
 #pagebreak()
 
@@ -389,21 +397,21 @@ Egy sérült bájtsorozat eltolásai viszont a pufferen kívülre is mutathatná
 
 === Hatókör
 
-A HTTP-szervert önálló, alkalmazásfüggetlen könyvtárként írtam meg, és `tiny-http-server` néven a crates.io-n is közzétettem (@tiny-http-server).
+A HTTP-szervert önálló, alkalmazásfüggetlen könyvtárként írtam meg, és `tiny-http-server` néven a crates.io-n is közzétettem @tiny-http-server.
 A könyvtár csak a protokollkezelésért felel: a TCP-kapcsolaton érkező bájtokból HTTP-kéréseket állít elő, átadja őket a kezelőnek, a kapott választ pedig visszaírja a hálózati kapcsolatra.
-Támogatja a HTTP/1.0 és HTTP/1.1 szabványokat, egy kapcsolaton több kérést is képes egymás után kiszolgálni (keep-alive), és azokat a kéréseket is helyesen dolgozza fel, amelyeket a kliens az előző válasz megvárása nélkül küld el (pipelining).
+Támogatja a HTTP/1.0 és HTTP/1.1 szabványokat, a tartós kapcsolatokat és a pipeliningot is.
 
 Ami nem tartozik szorosan a protokollhoz, azt szándékosan a környező rétegekre bíztam: az útvonalválasztás (routing), a köztes rétegek (middleware) és a naplózás a hívó alkalmazás felelőssége, a titkosításról (TLS) pedig a szerver elé állított fordított proxy (reverse proxy) gondoskodhat.
-A darabolt (chunked) átvitelt és a törzsek folyamatos továbbítását (streaming) sem támogatja a szerver: a kérések és a válaszok törzsét teljes egészében a memóriában tartja.
+A darabolt átvitelt és a törzsek folyamatos továbbítását (streaming) sem támogatja a szerver: a kérések és a válaszok törzsét teljes egészében a memóriában tartja.
 
 === A `Handler` trait
 
 A szerver és az alkalmazás közötti hidat a `Handler` trait jelenti (@lst:handler. kódrészlet).
 Ennek egyetlen metódusa egy `Request`-ből aszinkron módon állít elő egy `Response`-t.
-Mindkét típus a szabványos `http` könyvtárból (@http) származik, így a szerver nem saját adatstruktúrákat kényszerít a fejlesztőre, hanem a Rust-ökoszisztémában megszokott típusokra épít.
-A traiten szereplő `Send + Sync + 'static` megkötésre azért van szükség, mert a kezelő egyetlen példányát a szerver összes munkaszála párhuzamosan használja.
+Mindkét típus a széles körben használt `http` könyvtárból @http származik, így a szerver nem saját adatstruktúrákat kényszerít a fejlesztőre, hanem a Rust-ökoszisztémában megszokott típusokra épít.
+A traiten szereplő `Send` és `Sync` megkötésre azért van szükség, mert a kezelő egyetlen példányát a szerver összes munkaszála párhuzamosan használja.
 Mivel a traithez tartozik egy általános implementáció minden olyan függvényre és closure-re (névtelen függvényre), amely kérést fogad és egy válaszra váró `Future`-t ad vissza, egy egyszerűbb alkalmazáshoz elég egy `async fn` megadása.
-Ha viszont a kezelőnek belső állapotra -- például egy adatbázis-kapcsolatra -- is szüksége van, akkor a traitet egy saját struktúrán kell megvalósítani, ahogyan azt a bemutató alkalmazás `Router` típusa is teszi.
+Ha viszont a kezelőnek belső állapotra -- például az adatbázisra -- is szüksége van, akkor a traitet egy saját struktúrán kell megvalósítani, ahogyan azt a bemutató alkalmazás `Router` típusa is teszi.
 
 #figure(
   ```rust
@@ -415,7 +423,7 @@ Ha viszont a kezelőnek belső állapotra -- például egy adatbázis-kapcsolatr
   caption: [A `Handler` trait],
 ) <lst:handler>
 
-A kérés és a válasz törzsét a `Body` típus reprezentálja, amely a `bytes` könyvtár (@bytes) `Bytes` típusának álneve (type alias).
+A kérés és a válasz törzsét a `Body` típus reprezentálja, amely a `bytes` könyvtár @bytes `Bytes` típusának álneve (type alias).
 Mivel ez egy referenciaszámlált bájtszelet, a kérés törzse másolás nélkül (zero-copy) vágható ki a szerver olvasási pufferéből, a válasz törzseként pedig akár a binárisba fordított statikus adatok -- például egy stíluslap -- is másolás nélkül átadhatók a szervernek.
 A kezelő metódusa `Result` helyett egyszerű `Response`-t ad vissza: a szerver nem kényszerít ki saját hibatípust, így az alkalmazásra bízza, hogyan kezeli a hibákat, és milyen HTTP-választ küld róluk.
 
@@ -454,9 +462,9 @@ A @lst:pelda. kódrészlet egy teljes példán mutatja be a használatot: itt a 
 
 === Munkaszálak
 
-A `run` metódusban a feladatokat két szerepkörre bontottam (@fig:szalak. ábra).
-A hívó szál csak az új kapcsolatokat fogadja egy végtelen ciklusban, és mindegyikhez elindít egy aszinkron feladatot (task).
-A kiszolgálást a `threads` darab munkaszál végzi, amelyek egy közös `Executor`-on osztoznak (@async-executor), így bármelyik szál bármelyik kapcsolat kérését feldolgozhatja.
+A `run` metódusban a munkát két szerepkörre bontottam (@fig:szalak. ábra).
+A hívó szál csak az új kapcsolatokat fogadja egy végtelen ciklusban, és mindegyikhez elindít egy taskot.
+A kiszolgálást a `threads` darab munkaszál végzi, amelyek egy közös `Executor`-on osztoznak @async-executor, így bármelyik szál bármelyik kapcsolat kérését feldolgozhatja.
 Ennek előnye, hogy ha egy kezelő blokkoló műveletet végez, csak azt a munkaszálat tartja fel, amelyen éppen fut: a többi szál zavartalanul tovább dolgozik, és az új kapcsolatok fogadása sem akad meg.
 
 #figure(
@@ -486,7 +494,6 @@ Ennek előnye, hogy ha egy kezelő blokkoló műveletet végez, csak azt a munka
         ..("1.", "2.", "…", "N.").map(n => node(idle)[#n munkaszál]),
       ),
     )
-    note[Ha az `accept` hibát ad, a hívó szál lezárja a vezérlőcsatornát, a munkaszálak kilépnek, és a `thread::scope` végén a `run` visszaadja a hibát.]
   }),
   kind: image,
   caption: [A hívó szál, a munkaszálak és a kapcsolatok taskjai],
@@ -497,10 +504,8 @@ Mivel a fordító garantálja, hogy a hatókör végéig minden elindított szá
 Ha a kapcsolatok fogadása valamilyen hiba miatt leáll, a hívó szál lezár egy vezérlőcsatornát, amelyre a munkaszálak várakoznak.
 Ennek hatására a szálak kilépnek, a még nyitott kapcsolatok az executorral együtt megszűnnek, a `run` metódus pedig csak ezután adja vissza a hibát.
 
-Az executor csak a taskok ütemezéséért felel, a hálózatra és az időre való várakozás a smol két másik építőelemének feladata.
-A kapcsolatokat az async-net `TcpListener` típusa fogadja (@async-net), az időkorlátokat pedig az async-io `Timer` típusa méri (@async-io).
-Mindkettő az async-io reaktorára épül, amely az operációs rendszertől tudja meg, melyik kapcsolaton érkezett adat, és melyik időzítő járt le, majd felébreszti a rájuk várakozó taskokat.
-A hívó szál és a munkaszálak a saját aszinkron ciklusukat szintén az async-io `block_on` függvényével futtatják.
+Az executor csak a taskok ütemezéséért felel, a hálózatra és az időre való várakozást az `async-io` reaktora kezeli (@fig:async. ábra).
+A kapcsolatokat az `async-net` `TcpListener` típusa fogadja, az időkorlátokat az `async-io` `Timer` típusa méri, a hívó szál és a munkaszálak pedig a saját aszinkron ciklusukat a `block_on` függvénnyel futtatják.
 
 === Kapcsolatonként egy task
 
@@ -508,7 +513,7 @@ Minden kapcsolathoz egy task tartozik, amely a kapcsolat élettartama alatt egym
 Hogy a kapcsolat egy válasz után nyitva marad-e, azt a kérés verziója és `Connection` fejléce dönti el: HTTP/1.1 esetén nyitva marad, hacsak a kliens nem küld `close` jelzést, HTTP/1.0 esetén pedig csak akkor, ha a kliens `keep-alive` jelzéssel kéri.
 Az olvasó és író adatfolyamok a task saját, lokális változói, így a szerver oldalán a párhuzamos kapcsolatok között nincs semmilyen megosztott, zárolást igénylő állapot.
 
-Az újonnan elfogadott kapcsolatokon bekapcsolom a `TCP_NODELAY` opciót, amivel letiltom a Nagle-algoritmust (@rfc9293).
+Az újonnan elfogadott kapcsolatokon bekapcsolom a `TCP_NODELAY` opciót, amivel letiltom a Nagle-algoritmust @rfc9293.
 Ez az algoritmus a kisebb csomagokat visszatartja, amíg a korábban elküldött adatokra meg nem érkezik a nyugta, hogy több apró írást egy szegmensbe vonjon össze.
 A szerver azonban minden választ egy írással küld el, így nincs mit összevonni, a várakozás csak késleltetést okozna.
 Ha az opció beállítása mégsem sikerül, a kapcsolat ettől még működik, ezért ezt a hibát figyelmen kívül hagyom.
@@ -517,10 +522,10 @@ Ha az opció beállítása mégsem sikerül, a kapcsolat ettől még működik, 
 
 === A kérés határai és a pufferelés
 
-A TCP-kapcsolat egy folyamatos bájtfolyam, ezért egy hálózati olvasás pontosan annyi bájtot ad vissza, amennyi addig megérkezett: egy kérés több olvasásra is széteshet, és egy olvasás a következő kérés elejét is magával hozhatja (@fig:olvasasok. ábra).
-A kérés határait ezért csak a tartalma alapján lehet megállapítani: a fejléc végét az üres sor, a törzs hosszát a `Content-Length` fejléc jelzi (@rfc9112).
+A TCP-kapcsolat egy folyamatos bájtfolyam, ezért egy hálózati olvasás legfeljebb annyi bájtot ad vissza, amennyi addig megérkezett: egy kérés több olvasásra is széteshet, és egy olvasás a következő kérés elejét is magával hozhatja (@fig:olvasasok. ábra).
+A kérés határait ezért csak a tartalma alapján lehet megállapítani: a fejléc végét az üres sor, a törzs hosszát a `Content-Length` fejléc jelzi @rfc9112.
 A szerver ezért olvasás közben elemez, és három szakaszban halad: először addig olvas, amíg a teljes fejléc össze nem áll, ezután meghatározza belőle a törzs méretét, végül addig folytatja az olvasást, amíg a törzs összes bájtja meg nem érkezik.
-A fejléc teljességét a `httparse` könyvtár (@httparse) ellenőrzi, amely a puffer aktuális tartalmára vagy a teljes fejléc hosszát adja vissza, vagy jelzi, hogy még hiányoznak adatok.
+A fejléc teljességét a `httparse` könyvtár @httparse ellenőrzi, amely a puffer aktuális tartalmára vagy a teljes fejléc hosszát adja vissza, vagy jelzi, hogy még hiányoznak adatok.
 
 #figure(
   ```
@@ -532,7 +537,7 @@ A fejléc teljességét a `httparse` könyvtár (@httparse) ellenőrzi, amely a 
   caption: [Egy kérés három olvasásra szétesve, a harmadikban már a következő kérés eleje],
 ) <fig:olvasasok>
 
-A beérkezett, de még fel nem dolgozott bájtokat a kapcsolat olvasója, a `RequestReader` egy `BytesMut` pufferben tárolja, amely nem csak egy kérésig, hanem a kapcsolat végéig él.
+A beérkezett, de még fel nem dolgozott bájtokat a kapcsolat olvasója, a `RequestReader` egy `BytesMut` pufferben tárolja, amely nemcsak egy kérésig, hanem a kapcsolat végéig él.
 Amikor egy kérés beolvasása befejeződik, a szerver leválasztja a fejlécet és a törzset a puffer elejéről, a fennmaradó rész -- a következő kérés már megérkezett darabja -- pedig érintetlenül benne marad (@fig:puffer. ábra).
 Így a pipelining külön logika nélkül működik: a következő kérés beolvasása pontosan ott folytatódik, ahol az előző véget ért.
 
@@ -613,7 +618,7 @@ A második elemzés ezért már a leválasztott és befagyasztott `head` példá
 == Korlátok és védelmek
 
 A beolvasás eddig leírt lépéseit minden ponton korlátok határolják.
-A szerver semmit nem feltételez a kliens megbízhatóságáról: a kérés minden adata ellenőrizetlen állítás, amelyet hitelesíteni kell, mielőtt a program erőforrást szánna rá.
+A szerver semmit nem feltételez a kliens megbízhatóságáról: a kérés minden adata ellenőrizetlen állítás, amelyet meg kell vizsgálni, mielőtt a program erőforrást szánna rá.
 Ezért minden kapcsolatra méret- és időkorlátok vonatkoznak (@tbl:korlatok. táblázat).
 A két méretkorlát a `ServerBuilder`-en állítható, a többi érték a könyvtár publikus konstansa.
 
@@ -719,12 +724,12 @@ A bejelentett törzshosszt a memóriafoglalásnál sem fogadom el feltétel nél
 Bár kézenfekvő volna a beolvasás előtt egyszerre lefoglalni a teljes `Content-Length` méretű területet, ezt szándékosan elkerülöm.
 Egy támadó ugyanis bejelenthetne egy éppen a korlát alatti törzset, majd küldés nélkül várakozna, és így néhány bájtnyi fejléccel kapcsolatonként a teljes törzskorlátnak megfelelő memóriát köthetne le a kapcsolati időkorlát lejártáig.
 Sok párhuzamos kapcsolaton keresztül ez már kis hálózati forgalommal is kimerítheti a szerver memóriáját, ami a Slowloris-támadás egy változata.
-Előzetes foglalás nélkül a puffer csak a ténylegesen megérkezett bájtokkal együtt növekszik, így a szerver legfeljebb annyi memóriát használ fel, amennyi adatot a kliens valóban elküldött.
+Előzetes foglalás nélkül a puffer csak a ténylegesen megérkezett bájtokkal együtt növekszik, így a szerver legfeljebb egy olvasásnyival (8~KiB) foglal többet, mint amennyit a kliens valóban elküldött.
 Hátránya, hogy egy nagyobb törzs beolvasása közben a puffert többször is újra kell foglalni.
 
 Az összes korlát kapcsolatonként érvényes: az egyidejűleg nyitott kapcsolatok számát a szerver nem korlátozza, hanem minden elfogadott kapcsolathoz feltétel nélkül elindít egy új taskot.
-Legrosszabb esetben a memóriaigény így a párhuzamos kapcsolatok számának és a kapcsolatonkénti fejléc- és törzskorlát összegének szorzata, amelynek nincs felső határa.
-Belső hálózaton vagy egy fordított proxy mögött -- amely a kapcsolatok számát is korlátozhatja -- ez kevésbé kritikus.
+Legrosszabb esetben így minden kapcsolat a bemeneti korlátok mellett a legnagyobb válaszának megfelelő kimeneti puffert is lefoglalhatja, a kapcsolatok számának pedig nincs felső határa.
+Belső hálózaton vagy egy fordított proxy mögött, amely a kapcsolatok számát is korlátozhatja, ez kevésbé kritikus.
 Közvetlenül a nyilvános internetre kitett szerveren azonban egy globális kapcsolatszám-korlát többet érne bármelyik meglévő paraméter finomhangolásánál.
 
 == A válasz kiírása
@@ -732,9 +737,9 @@ Közvetlenül a nyilvános internetre kitett szerveren azonban egy globális kap
 A válaszok hálózatra írásáról a `RequestReader` párja, a kapcsolatonként egy példányban létező `ResponseWriter` gondoskodik.
 A kimenet egy `Vec<u8>` pufferben áll össze, amely a bejövő pufferhez hasonlóan a kapcsolat végéig él.
 Minden új válasz összeállítása előtt kiürítem, ami lenullázza a tárolt adatok hosszát, de megőrzi a már lefoglalt kapacitást -- így egy keep-alive kapcsolaton az első válasz után jellemzően már nincs szükség újabb memóriafoglalásra.
-Az összeállítás elején a puffert egyszerre bővítem a várható méretre (a törzs hosszára, valamint a státuszsor és a fejlécek becsült keretére), elkerülve ezzel a többszöri újrafoglalást írás közben.
+Az összeállítás elején a puffert egyszerre bővítem a várható méretre (a törzs hosszára, valamint az állapotsor és a keretező fejlécek becsült méretére), elkerülve ezzel a többszöri újrafoglalást.
 
-A kimeneti bájtfolyamba sorban bekerül a státuszsor, a kezelő által visszaadott fejlécek, a szerver által generált `Content-Length` és `Connection` mezők, az elválasztó üres sor, végül pedig maga a törzs.
+A kimeneti bájtfolyamba sorban bekerül az állapotsor, a kezelő által visszaadott fejlécek, a szerver által generált `Content-Length` és `Connection` mezők, az elválasztó üres sor, végül pedig maga a törzs.
 Az üzenet keretezését meghatározó fejléceket (`Content-Length`, `Transfer-Encoding`) és a `Connection` fejlécet a kezelő nem bírálhatja felül: ha ezek szerepelnek a visszaadott válaszban, a szerver kihagyja őket.
 A `Content-Length` értékét mindig a törzs tényleges hosszából, a `Connection` fejlécet pedig a kapcsolat megtartásáról hozott saját döntéséből állítja elő.
 Így kizárható, hogy a kezelő más méretet jelentsen be, mint amennyit a szerver valójában elküld, és a kliens emiatt rossz helyen vágja el a választ.
@@ -753,11 +758,11 @@ Hátránya, hogy a kezelő a `HEAD` kéréseknél is előállítja a teljes tör
 
 A kapcsolat kiszolgálása közben felmerülő hibákat egy belső `Error` enum írja le, amely nem része a könyvtár publikus felületének.
 Az ilyen hibák sosem jutnak el a szerver hívójáig: mindig az adott kapcsolat lezárásával végződnek, a többi kapcsolatot pedig nem érintik.
-A belső hibákat a `client_status` metódus két csoportra osztja: minden hibaváltozathoz vagy egy HTTP-státuszkódot rendel, vagy üres értéket ad vissza.
+A belső hibákat a `client_status` metódus két csoportra osztja: minden hibaváltozathoz vagy egy HTTP-állapotkódot rendel, vagy `None`-t ad vissza.
 
 - *Protokollhibák:* A kliens hibás formátumú vagy a méretkorlátokat túllépő kérést küldött, maga a hálózati kapcsolat azonban még él.
-  Ilyenkor a szerver egy törzs nélküli státuszválaszt küld, hogy a kliens értesüljön az elutasítás okáról: a korlátok és a törzs hossza miatti elutasításoknál a @tbl:korlatok. és a @tbl:hossz. táblázatban szereplő kódot, a hibás formátumú kérésre `400 Bad Request`-et.
-  A hibaüzenet elküldése után a szerver lezárja a kapcsolatot, hiszen egy hibásan keretezett kérés után már nem állapítható meg biztosan, hol kezdődik a következő.
+  Ilyenkor a szerver egy törzs nélküli hibaválaszt küld, hogy a kliens értesüljön az elutasítás okáról: a korlátok és a törzs hossza miatti elutasításoknál a @tbl:korlatok. és a @tbl:hossz. táblázatban szereplő kódot, a hibás formátumú kérésre `400 Bad Request`-et.
+  A hibaüzenet elküldése után a szerver lezárja a kapcsolatot, hiszen egy hibásan keretezett kérés után már nem állapítható meg, hol kezdődik a következő.
 - *Átviteli hibák:* Ha a hálózati művelet hiúsul meg, vagy a kliens a kérés közben bontja a kapcsolatot, már nincs kinek választ küldeni, így a szerver csendben lezárja a kapcsolatot.
 
 === Programhibák és pánik
@@ -767,8 +772,7 @@ Ahol ezt a helyi logika vagy egy külső könyvtár dokumentált garanciája biz
 Ilyen például a memóriában lévő `Vec` pufferbe történő írás, amely nem hiúsulhat meg, vagy a `httparse` sikeres elemzése, amely garantáltan kitölti a metódust, az útvonalat és a verziót.
 Ezzel szemben ahol a feltétel teljesülése egy másik függvény viselkedésén múlik -- és egy későbbi módosítás észrevétlenül elronthatja --, ott a `?` operátorral továbbadom a hibát.
 Így kezelem például a fejléc második elemzésének hibáját is: ez elvileg nem fordulhat elő, hiszen a hívó pontosan az első elemzés által kimért bájtokat vágta le, de ha egy későbbi változtatás miatt az elemző mégis hibát jelezne, a kliens szabályos `400`-as választ kap.
-A `?` operátort viszont nem használom gépiesen mindenhol.
-Olyan elérhetetlen hibaágakat hozna létre, amelyeket egy teszt sem tudna lefedni, ráadásul egy valódi programhibát ártalmatlannak tűnő kliensoldali hibaválaszként rejtene el.
+A `?` operátort viszont nem használom gépiesen mindenhol, mert olyan elérhetetlen hibaágakat hozna létre, amelyeket egy teszt sem tudna lefedni, ráadásul egy valódi programhibát ártalmatlannak tűnő kliensoldali hibaválaszként rejtene el.
 Az `unwrap` ezzel szemben azonnal és egyértelműen jelzi, ha a program egy belső invariánsa sérült.
 
 #pagebreak()
@@ -780,10 +784,10 @@ Az `unwrap` ezzel szemben azonnal és egyértelműen jelzi, ha a program egy bel
 
 == Követelmények és tervezési szempontok
 
-A HTTP-szerverhez hasonlóan az adatbázisréteget is önálló, alkalmazásfüggetlen könyvtárként írtam meg, és `tiny-database` néven a crates.io-n közzétettem (@tiny-database).
+A HTTP-szerverhez hasonlóan az adatbázisréteget is önálló, alkalmazásfüggetlen könyvtárként írtam meg, és `tiny-database` néven a crates.io-n közzétettem @tiny-database.
 A könyvtár típusos rekordokat tárol egyetlen fájlban, mindegyiket egy `u64` azonosító alatt, amelyet a hívó választ meg.
 A rekordok az azonosítójuk mellett másodlagos indexeken keresztül is lekérdezhetők: egy index egyenlőségre, értéktartományra és sztringek esetén előtagra is kereshető.
-A tárolást a `redb` beágyazott kulcs--érték tároló (@redb), a rekordok bájtokká alakítását az `rkyv` (@rkyv) végzi.
+A tárolást a `redb` beágyazott kulcs--érték tároló @redb, a rekordok bájtokká alakítását az `rkyv` @rkyv végzi.
 
 Szándékosan kimaradt minden, ami egy általános adatbázis-kezelőt jellemez, de egy kis alkalmazáshoz nem szükséges: nincs lekérdezőnyelv, táblák közötti összekapcsolás (join), egyediségi megkötés és sémaverzió sem.
 Ha egy lekérdezés több feltételt tartalmaz, a hívó egy indexből kéri le a jelölteket, a többi feltételt pedig a visszakapott rekordokon ellenőrzi.
@@ -855,7 +859,7 @@ Azért asszociált konstans és nem metódus, mert a tábla nevére példány n�
 Az `id` a rekord azonosítóját adja vissza; ezt mindig a hívó választja meg, automatikusan növekvő azonosítót a könyvtár nem generál.
 Az `index_keys` a rekord indexbejegyzéseit adja vissza index és kódolt kulcs párokként, egy többértékű mező (mint a címkék) minden értékéhez egy-egy párt.
 A kulcsok kódolását a @sec:kodolas alfejezet tárgyalja.
-A trait szupertraitjei az `rkyv` szerializáló és validáló traitjei, ezeket a `derive` makró adja.
+A trait szupertraitjei az `rkyv` szerializáló, validáló és deszerializáló traitjei, ezeket a `derive` makró adja.
 
 #figure(
   ```rust
@@ -923,7 +927,7 @@ A kódolás a fájlformátum része, így bármilyen későbbi módosítása ér
 
 Az egész számok natív -- a legtöbb architektúrán little-endian -- ábrázolása önmagában nem rendezéstartó, mivel ebben a legkisebb helyiértékű bájt áll elöl.
 A @tbl:endian. táblázat bal oldalán látható, hogy egy `u16` mező 18, 256 és 300 értékei a natív bájtjaik alapján 256, 18, 300 sorrendbe kerülnének, így egy 0 és 100 közötti tartománylekérdezés mindhárom rekordot visszaadná.
-Az `enc` ezért az előjel nélküli egészeket big-endian sorrendben kódolja, ahol a legnagyobb helyiértékű bájt kerül előre, így a bájtok sorrendje megegyezik a számok nagyságrendjével.
+Az `enc` ezért az előjel nélküli egészeket big-endian sorrendben kódolja, ahol a legnagyobb helyiértékű bájt kerül előre, így a bájtok sorrendje megegyezik a számok nagyság szerinti sorrendjével.
 #figure(
   table(
     columns: 4,
@@ -941,7 +945,7 @@ A lebegőpontos számoknál más a gond: az IEEE 754 előjelbitből és abszolú
 Ezért pozitív számnál csak az előjelbitet fordítom meg, negatívnál az összes bitet, így a negatív számok a pozitívak elé, egymás között pedig helyes sorrendbe kerülnek.
 
 A kódolás hossza és formátuma a típustól függ: az `enc(18u8)` egyetlen bájtot, míg az `enc(18u32)` négy bájtot eredményez.
-Ha az `index_keys` és a lekérdezés eltérő típusként kódolja ugyanazt az értéket, a keresés hibaüzenet nélkül üres eredménnyel tér vissza, ezért a számliterálokat mindig típusutótaggal kell írni (`18u8`).
+Ha az `index_keys` és a lekérdezés eltérő típusként kódolja ugyanazt az értéket, a keresés hibaüzenet nélkül üres vagy hibás eredményt ad, ezért a számliterálokat mindig típusutótaggal kell írni (`18u8`).
 A `usize` és az `isize` típusokhoz szándékosan nem tartozik kódolás: a méretük platformfüggő, így egy 64 bites rendszeren írt adatbázisfájl kulcsai egy 32 bites gépen nem egyeznének az újonnan kódoltakkal.
 
 === Sztringek
@@ -1042,6 +1046,8 @@ A `find` valójában olyan tartománylekérdezés, amelynek alsó és felső hat
   Egyetlen kulcson belül a `redb` multimap táblája eleve garantálja az azonosítók egyediségét, ezért a `find` ezt a lépést kihagyja.
 3. *Rekordok betöltése:* A könyvtár a megmaradt azonosítók sorrendjében kiolvassa és deszerializálja a sorokat a sortáblából.
 
+#h(1.5em)
+
 Minden lekérdezés egyetlen olvasó tranzakcióban fut, amely a `redb` pillanatkép-izolációja miatt az adatbázis egy rögzített állapotát látja, így az indextábla és a sortábla a bejárás alatt végig összhangban van.
 Ha egy indexbejegyzés ennek ellenére nem létező rekordra mutat, az nem egy egyidejű törlés következménye, hanem sérült fájlé vagy elmaradt index-újraépítésé (lásd a @sec:sema alfejezetet), ezért a könyvtár ilyenkor `Corrupt` hibát ad.
 
@@ -1087,8 +1093,8 @@ Ez fordítva is igaz: a bájtsorrendet és a mutatók szélességét a könyvtá
 === Validálás
 
 A lemezről olvasott bájtok nem feltétlenül érvényesek: a fájl megsérülhet, vagy a rekordtípus szerkezete megváltozhatott a kiírás óta.
-Ellenőrzés nélkül egy hibás belső eltolás vagy egy érvénytelen UTF-8 sztring memóriahibához vezetne, ezért az `rkyv` validáló `access` függvényét használom, amely a `bytecheck` segítségével minden olvasáskor ellenőrzi, hogy a bájtok érvényes archivált rekordot alkotnak-e.
-Hiba esetén a könyvtár a tábla nevét és a sor azonosítóját tartalmazó `Corrupt` hibát ad, így egy sérült rekord kezelhető hibát okoz, nem pedig nem definiált viselkedést.
+Ellenőrzés nélkül egy hibás belső eltolás vagy egy érvénytelen UTF-8 sztring nem definiált viselkedést okozna, ezért az `rkyv` validáló `access` függvényét használom, amely a `bytecheck` segítségével minden olvasáskor ellenőrzi, hogy a bájtok érvényes archivált rekordot alkotnak-e.
+Hiba esetén a könyvtár a tábla nevét és a sor azonosítóját tartalmazó `Corrupt` hibát ad, így egy sérült rekordból kezelhető hiba lesz.
 Ennek ára, hogy a `view*` metódusok is végigellenőrzik a teljes sort (például minden sztring UTF-8 érvényességét): ezek sem ingyenesek, csak a memóriafoglalást és a másolást takarítják meg.
 
 == Sémaváltozás <sec:sema>
@@ -1097,7 +1103,7 @@ A validálás csak a bájtok fizikai felépítését ellenőrzi, a jelentésüke
 Ha egy rekordtípus megváltozik, a régi bájtok az új elrendezésben is érvényesnek bizonyulhatnak, és a program hibaüzenet nélkül hibás adatot olvasna.
 Mivel a könyvtár sémaverziót nem tárol, a változást a hívónak kell jeleznie, erre két metódus szolgál.
 
-Ha csak az `index_keys` változik, például egy új index kerül a típusba, a meglévő indextáblák még a régi kulcsokat tartalmazzák.
+Ha csak az `index_keys` változik, például egy index kulcsai ezentúl kisbetűsített értékből képződnek, a meglévő indextáblák még a régi kulcsokat tartalmazzák.
 Ilyenkor a `rebuild_indexes` metódust kell meghívni, amely egy tranzakcióban eldobja a típus összes indextábláját, majd a tárolt rekordokból újraépíti őket.
 Ezt a típus minden további írása előtt meg kell tenni, mert a felülírás és a törlés a régi bejegyzéseket az aktuális `index_keys` alapján keresi meg (lásd a @sec:iras alfejezetet).
 Enélkül a könyvtár az új kulcsokat próbálná törölni, a régiek pedig árva bejegyzésként a fájlban maradnának: hibás találatot adnának, vagy ha a rekordjuk közben törlődött, `Corrupt` hibát okoznának.
@@ -1129,7 +1135,7 @@ Minden más táblanyitási hiba, például ha a név alatt más típusú tábla 
 
 === Cél és útvonalak
 
-A két könyvtár használhatóságát a `repub` nevű alkalmazással mutatom be (@repub).
+A két könyvtár használhatóságát a `repub` nevű alkalmazással mutatom be @repub.
 Ez egy publikus weboldal, amely egy mappa EPUB-fájljait teszi kereshetővé és letölthetővé: a könyvek között metaadataik, például cím, szerző vagy kiadási év szerint lehet keresni, mindegyiknek saját oldala van a borítójával és a részleteivel, és innen maga a fájl is letölthető.
 Az oldal útvonalait a @tbl:utvonalak. táblázat foglalja össze.
 Minden oldal kétféle formában érhető el: a böngésző HTML-t kap, minden más kliens, például a curl vagy egy szkript, ugyanazon az útvonalon JSON-t.
@@ -1161,7 +1167,7 @@ Az alkalmazáson belül is csak egyetlen modul olvas EPUB-fájlt, a többi már 
 - `router`: az útvonalválasztás, vagyis minden útvonal és a hozzá tartozó függvény (végpont) egy helyen;
 - `pages`: az oldalak, amelyeknek HTML és JSON formájuk is van;
 - `files`: a borítókép, a letöltés és a stíluslap, amelyeknek csak egy formájuk van;
-- `reply`: a végpontok eredményét a `Reply` trait alakítja válasszá: a `None`-ból 404-es oldal, a hibából naplózás után 500-as oldal lesz, így minden hiba egy helyen végződik.
+- `reply`: a végpontok eredményét a `Reply` trait alakítja válasszá, amely a `None`-ból 404-es, a hibából naplózás után 500-as oldalt készít, így minden hiba egy helyen végződik.
 
 #h(1.5em)
 
@@ -1175,11 +1181,11 @@ Ha a metódus nem `GET`, az útvonal ismeretlen, vagy egy könyvhöz kötött ú
 === A metaadatok kinyerése
 
 Induláskor, még a szerver elindítása előtt az alkalmazás a könyvek mappájában közvetlenül található összes EPUB-fájlból egy `Book` rekordot készít, és ha a könyvnek van borítóképe, mellé egy `Cover` rekordot is.
-A fájlokat az `epub` könyvtár (@epub) nyitja meg és elemzi, az alkalmazás pedig a könyv szövegét nem olvassa, csak a metaadatai közül veszi át a címet, a szerzőket, a fordítókat, a kiadót, a kiadás évét, a nyelvet, a témaköröket, a leírást és a borítóképet.
+A fájlokat az `epub` könyvtár @epub nyitja meg és elemzi, az alkalmazás pedig a könyv szövegét nem olvassa, csak a metaadatai közül veszi át a címet, a szerzőket, a fordítókat, a kiadót, a kiadás évét, a nyelvet, a témaköröket, a leírást és a borítóképet.
 
 Néhány mezőt nem lehet változatlanul átvenni.
 A szerzőt és a fordítót ugyanolyan metaadatelem írja le, ezeket egy MARC-szerepkód különbözteti meg (`aut` a szerző, `trl` a fordító), az évet pedig a fájl dátumai közül a kiadáshoz tartozóból veszem.
-A cím nélküli könyv sem marad ki, ilyenkor a fájl neve lesz a címe.
+A cím nélküli könyv sem marad ki, ilyenkor a fájl kiterjesztés nélküli neve lesz a címe.
 A leírás gyakran HTML-kódot tartalmaz, ebből csak a szöveget tartom meg: a címkéket eltávolítom, a felesleges szóközöket pedig összevonom.
 
 === Az azonosító
@@ -1202,7 +1208,7 @@ A rekordok csak a mappa bejárása után kerülnek az adatbázisba, két `insert
 Így a teljes indexelés két tranzakcióból és két fájlszinkronizálásból áll, és nem könyvenként kell egy-egy tranzakciót lezárni.
 
 Végül a `Book` típus kereshetőségét az indexbejegyzései biztosítják.
-A szöveges mezők -- a cím, a szerzők, a fordítók, a témakörök és a kiadó -- szavanként kerülnek a saját indexükbe: az alkalmazás minden nem alfanumerikus karakter mentén szavakra bontja az értékeket, majd az egyes szavakat kisbetűsítve és ékezetmentesítve, külön kulcsként tárolja.
+A szöveges mezők -- a cím, a szerzők, a fordítók, a témakörök és a kiadó -- szavanként kerülnek a saját indexükbe: az alkalmazás az értékeket kisbetűsíti és ékezetmentesíti, majd minden nem alfanumerikus karakter mentén szavakra bontja, és az egyes szavakat külön kulcsként tárolja.
 A nyelv indexébe csak a nyelvi címke elsődleges része kerül (például `en-US` helyett `en`), az év indexébe pedig maga az évszám.
 
 == Keresés
@@ -1257,13 +1263,13 @@ Mivel a könyv azonosítója újraindítás után is ugyanarra a könyvre mutat,
 
 === Letöltés
 
-A letöltéshez az adatbázisból csak a könyv fájlnevére van szükség, ezért ezt az adatbázisrétegnél bemutatott `view` metódussal olvasom ki: a closure csak a fájlnevet másolja ki az archivált sorból, a könyv többi mezőjét fel sem építi.
+A letöltéshez az adatbázisból csak a könyv fájlnevére van szükség, ezért ezt a `view` metódussal olvasom ki (@tbl:view. táblázat), így a könyv többi mezőjét fel sem kell építeni.
 A fájl elérési útja a könyvek mappájából és ebből a tárolt fájlnévből áll össze, a kérésből pedig csak az azonosító érkezik.
 Így a kliens nem adhat meg tetszőleges elérési utat, és a mappán kívüli fájlt sem tölthet le.
 A fájl egészben kerül a memóriába, onnan pedig a válasz törzsébe, mert a szerver nem támogatja a törzsek folyamatos továbbítását.
 
-A böngészőnek a `Content-Disposition` fejléc jelzi, hogy a fájlt mentse el, és milyen néven (@rfc6266).
-Mivel a könyvek fájlneve gyakran ékezetes, a pontos név UTF-8 és százalékos kódolással a `filename*` paraméterbe kerül (@rfc8187), a régebbi klienseknek szóló `filename` paraméterbe pedig egy ASCII-változat, amelyben minden más karaktert aláhúzás helyettesít.
+A böngészőnek a `Content-Disposition` fejléc jelzi, hogy a fájlt mentse el, és milyen néven @rfc6266.
+Mivel a könyvek fájlneve gyakran ékezetes, a pontos név UTF-8 és százalékos kódolással a `filename*` paraméterbe kerül @rfc8187, a régebbi klienseknek szóló `filename` paraméterbe pedig egy ASCII-változat, amelyben minden más karaktert aláhúzás helyettesít.
 
 == A felhasználói felület
 
@@ -1273,31 +1279,31 @@ Az oldalakat teljes egészében a szerver állítja elő, a böngésző kész HT
 Ennek köszönhetően minden oldal egyetlen kéréssel betöltődik, a keresés egyszerű űrlapküldés, és mivel az oldal állapota az URL-ben van, a felület szkriptek nélkül is teljes értékűen működik.
 
 Minden oldal egy adatstruktúra, amelynek két formáját két külön mechanizmus adja.
-A JSON-formát a `serde` (@serde) `Serialize` deriválása állítja elő, a HTML-formát pedig a `Page` trait, amelynek a `Serialize` a szupertraitje: az oldal a `title` metódusban a címét, a `content` metódusban a tartalmát adja meg, a `status` metódus pedig a válasz állapotkódját, amely alapértelmezetten 200.
+A JSON-formát a `serde` @serde `Serialize` deriválása és a `serde_json` @serde-json állítja elő, a HTML-formát pedig a `Page` trait, amelynek a `Serialize` a szupertraitje: az oldal a `title` metódusban a címét, a `content` metódusban a tartalmát adja meg, a `status` metódus pedig a válasz állapotkódját, amely alapértelmezetten 200.
 A közös `render` függvény az oldalt a fejléccel, a lábléccel és a stíluslapra mutató hivatkozással teljes HTML-dokumentummá egészíti ki, vagy JSON-ná alakítja.
 A kettő közül az `Accept` fejléc választ: ha szerepel benne a `text/html`, amelyet minden böngésző elküld, a válasz HTML, egyébként JSON.
 Mivel ugyanaz az URL kétféle választ adhat, minden oldal válaszába `Vary: Accept` fejléc kerül, hogy egy gyorsítótár a kettőt ne keverje össze.
 Így egy új oldalhoz csak egy struktúrát és a `Page` trait két metódusát kell megírni, a JSON-forma magától adódik.
 A hibaoldalak is ugyanígy készülnek: a 404-es és az 500-as oldal csak a `status` metódust írja felül, így egy szkript a hibát is JSON-formában kapja meg.
 
-A HTML-t a `build_html` könyvtár (@build-html) builder mintájával állítom elő: az elemeket egymásra láncolt metódushívások (`with_attribute`, `with_html`, `with_paragraph`) építik fel, a végén pedig a `to_html_string` alakítja őket szöveggé.
+A HTML-t a `build_html` könyvtár @build-html builder mintájával állítom elő: az elemeket egymásra láncolt metódushívások (`with_attribute`, `with_html`, `with_paragraph`) építik fel, a végén pedig a `to_html_string` alakítja őket szöveggé.
 Sablonnyelvre és külön sablonfájlokra így nincs szükség, az oldalak szerkezete közönséges Rust-kód, amelyet a fordító ellenőriz.
 A könyvtár a beillesztett szövegben magától nem cseréli le a HTML-ben különleges jelentésű karaktereket (például a `<` jelet), a megjelenített adatok -- a cím, a szerzők, a leírás -- viszont mind az EPUB-fájlokból jönnek, amelyeket bárki elkészíthetett.
 Ezért minden ilyen szöveget a könyvtár `escape_html` függvényén vezetek át, mielőtt az oldalba kerül, így egy `<script>` elemet tartalmazó cím sem futtathat kódot a látogató böngészőjében (XSS).
 
 === A stíluslap
 
-A megjelenésről egy saját, kb. 3,8 kB-os stíluslap gondoskodik, amelyet az `include_bytes!` makró a futtatható állományba fordít, így a programmal együtt nem kell külön fájlt terjeszteni.
+A megjelenésről egy saját, kb. 3,7~KiB-os stíluslap gondoskodik, amelyet az `include_bytes!` makró a futtatható állományba fordít, így a programmal együtt nem kell külön fájlt terjeszteni.
 A stíluslap osztály nélküli: egyetlen kivétellel, a gombnak formázott hivatkozással, közvetlenül a HTML-elemeket formázza, ezért az oldalak kódjába nem kell osztályneveket írni.
 A világos és a sötét téma között a böngésző beállítása (`prefers-color-scheme`) alapján, szintén szkript nélkül vált.
-Mivel minden oldal ugyanazt a stíluslapot használja, a böngésző egy napig újrakérés nélkül a gyorsítótárából veszi (`Cache-Control: max-age=86400`).
+Mivel minden oldal ugyanazt a stíluslapot használja, a böngésző egy napig újrakérés nélkül a gyorsítótárából veszi (`Cache-Control: public, max-age=86400`).
 Kész, osztály nélküli stíluslap, például a Simple.css vagy a Pico.css helyett azért írtam sajátot, mert ezek sokféle elemre és helyzetre felkészülnek, a saját viszont csak azt tartalmazza, amire az oldalaknak ténylegesen szükségük van.
 
 == Üzemeltetés
 
 Az alkalmazás egyetlen futtatható állomány, amelyet négy parancssori kapcsoló állít be: a `--listen` a figyelt címet, a `--library` a könyvek mappáját, a `--database` az adatbázisfájlt, a `--log-file` pedig a naplófájlt adja meg.
 Mindegyiknek van alapértelmezése, a szerver például alapból csak a helyi gépről érhető el (`127.0.0.1:8080`).
-A naplózáshoz a `log` könyvtár (@log) felületét egy saját naplózóval valósítom meg, amely minden sort időbélyeggel, a forráshellyel és a szinttel együtt a standard kimenetre és a naplófájl végére is kiír, így az előző futások naplója is megmarad.
+A naplózáshoz a `log` könyvtár @log felületét egy saját naplózóval valósítom meg, amely minden sort időbélyeggel, a forráshellyel és a szinttel együtt a standard kimenetre és a naplófájl végére is kiír, így az előző futások naplója is megmarad.
 
 A `/health` állapotoldal a futó verziót és a könyvek számát mutatja.
 Ha az adatbázis nem olvasható, az oldal 503-as állapotkódot ad, így egy külső felügyeleti eszköz is észleli a hibát.
@@ -1333,8 +1339,8 @@ A bemutató alkalmazást nem mértem külön, hiszen a teljesítményét ugyanez
 #h(1.5em)
 
 A HTTP-szerver mérőprogramja egy minimális szerver, amely a `/` útvonalon egy 13~bájtos (`Hello, World!`), a `/large` útvonalon pedig egy 1~MiB-os törzsű választ ad.
-A terhelést a wrk (@wrk) állítja elő: megadott számú kapcsolatot nyit, mindegyiken folyamatosan küldi a kéréseket, mindig megvárva az előző választ, közben pedig méri az áteresztőképességet.
-Mivel a wrk és a szerver ugyanazon a gépen fut, a forgalmuk a helyi loopback-en zajlik, és a processzoron is osztoznak.
+A terhelést a wrk @wrk állítja elő: megadott számú kapcsolatot nyit, mindegyiken folyamatosan küldi a kéréseket, mindig megvárva az előző választ, közben pedig méri az áteresztőképességet.
+Mivel a wrk és a szerver ugyanazon a gépen fut, a forgalmuk a helyi loopbacken zajlik, és a processzoron is osztoznak.
 Hogy ne zavarják egymást, a `taskset` paranccsal külön magokra kötöttem őket: a szerver munkaszálai legfeljebb három mag egy-egy hardveres szálán futnak, a wrk pedig a másik három mag mind a hat szálát megkapja.
 Így három munkaszálnál is a szerver a szűk keresztmetszet: 280% körüli processzorhasználattal szinte teljesen kihasználja a három magot, a wrk viszont egy próbamérés szerint a hat szálának csak kb. 60%-át.
 Minden beállításhoz új szerverfolyamatot indítottam, amelyet 1~másodpercig bemelegítettem, majd 5~másodpercig mértem, és a teljes sorozatot háromszor futtattam le egymás után.
@@ -1342,15 +1348,15 @@ A memóriát a szerverfolyamat rezidens memóriájával (RSS) mértem, amelyet a
 
 Az adatbázisréteg mérőprogramja egyetlen processzormagon fut, és az időt a szabványos könyvtár `Instant` típusával méri.
 Két rekordtípust használ: egy kis `User` rekordot, amely a @lst:user. kódrészletéhez hasonló, és egy nagy `Book` rekordot, amely a bemutató alkalmazás könyveit utánozza.
-Az előbbi átlagosan 45~bájtos, és 3 indexbejegyzése van, az utóbbi 1,6~kB-os, és 15 indexbejegyzése van, mert a szöveges mezőinek minden szava külön kulcs.
+Az előbbi átlagosan 45~bájtos, és 3 indexbejegyzése van, az utóbbi 1,6~KiB-os, és kb. 15 indexbejegyzése van, mert a szöveges mezőinek minden szava külön kulcs.
 A rekordok tartalmát egy rögzített kezdőértékű álvéletlenszám-generátor állítja elő, és egy tábla 10~000 rekordot tartalmaz, ami egy kis alkalmazás nagyságrendje.
 Az adatbázisfájlok az SSD-n jönnek létre, mert egy memóriában tárolt fájlrendszeren (tmpfs) a véglegesítéskor nem kellene semmit a lemezre szinkronizálni, így az írás a valósnál jóval gyorsabbnak tűnne.
 Egy körben a mérőprogram sok azonos műveletet hajt végre -- például 100~000 olvasást véletlenszerű azonosítókkal --, és ezek átlagos idejét jegyzi fel; az olvasásokat öt, az írásokat három körben mértem.
 Az ábrákon és a táblázatokban mindkét könyvtárnál az ismétlések mediánja szerepel, így egy-egy kiugró futás nem torzítja az eredményt.
 
-== A futtatható állomány mérete <sec:meret>
+== A futtatható állomány mérete
 
-A futtatható állomány méretét a `release` profil öt beállítása befolyásolja leginkább (@cargo-book):
+A futtatható állomány méretét a `release` profil öt beállítása befolyásolja leginkább @cargo-book:
 
 - `opt-level`: az optimalizálás szintje; a 3 a sebességre, az `"s"` és a `"z"` a méretre optimalizál.
 - `lto`: a szerkesztés közbeni optimalizálás (link-time optimization), amely `true` értékkel az összes crate kódját együtt optimalizálja, így a fordító a crate-határokon át is beemelheti a függvényeket (inlining), és elhagyhatja a fel nem használt kódot.
@@ -1384,9 +1390,9 @@ Ennek a megtakarításnak ára is van: visszabontás mellett az `async-executor`
 Az üres programhoz képest a szerver saját része -- a könyvtár a függőségeivel együtt -- 482~KiB-ról 232~KiB-ra zsugorodik.
 
 Az adatbázis-program ennél jóval nagyobb, a négy beállítás után is 1270~KiB, amelyből 991~KiB a saját rész.
-A szimbólumtábla alapján a program kódjának nagyjából 70%-a a `redb` kódja, ami nem meglepő, hiszen egy teljes tárolómotorról van szó B+-fákkal, copy-on-write lapkezeléssel és tranzakciókkal.
+A szimbólumtábla alapján a program kódjának nagyjából kétharmada a `redb` kódja, ami nem meglepő, hiszen egy teljes tárolómotorról van szó B+-fákkal, copy-on-write lapkezeléssel és tranzakciókkal.
 
-A négy beállítás a sebességet sem rontja, sőt: az alapértelmezett profilhoz képest a szerver 64 kapcsolaton kb. 7%-kal több kis kérést szolgál ki, az adatbázisréteg műveletei pedig kb. 2--20%-kal gyorsabbak.
+A négy beállítás a sebességet sem rontja, sőt: az alapértelmezett profilhoz képest a szerver 64 kapcsolaton kb. 7%-kal több kis kérést szolgál ki, az adatbázisréteg olvasó és kereső műveletei pedig kb. 2--25%-kal gyorsabbak.
 Az 1~MiB-os válasznál a különbség a mérés szórásán belül van, mert ott a memória másolása a meghatározó.
 
 == A HTTP-szerver teljesítménye
@@ -1439,14 +1445,14 @@ A csúcsot 64--256 kapcsolatnál éri el a szerver: kevesebb kapcsolatnál a ké
   caption: [A szerver áteresztőképessége a kapcsolatok és a munkaszálak számának függvényében],
 ) <fig:atereszto>
 
-A nagy válasznál egy szál másodpercenként 5--6~GiB-ot küld ki, három szál legfeljebb 15,8~GiB-ot.
+A nagy válasznál egy szál másodpercenként kb. 5--6~GiB-ot küld ki, három szál legfeljebb 15,8~GiB-ot.
 Itt a válasz másolása a szűk keresztmetszet: a szerver a törzset a kimeneti pufferébe, a rendszerhívás onnan a kernel pufferébe, a wrk pedig a saját memóriájába másolja.
 
 === Memóriahasználat
 
 Induláskor a szerver rezidens memóriája (RSS) 2,4~MiB.
 Az @fig:memoria. ábra bal oldala azt mutatja, hogyan nő ez a nyitott, tétlen keep-alive kapcsolatok számával: minden kapcsolaton egy kérés ment át, és utána a kapcsolat nyitva maradt.
-A növekedés egyenletes, kapcsolatonként 11,2~KiB, így 10~000 tétlen kapcsolat 111~MiB-ot foglal.
+A növekedés egyenletes, kapcsolatonként 11,2~KiB, így 10~000 tétlen kapcsolattal a szerver összesen 111~MiB-ot foglal.
 Ennek nagyobbik része a bemeneti puffer, amelyet a szerver minden olvasás előtt 8~KiB-tal megnövel és kinulláz, így a következő kérésre váró kapcsolat már ezt a 8~KiB-ot tartja lefoglalva; a maradék kb. 3~KiB-on a kapcsolat taskja és a többi adata osztozik.
 
 #figure(
@@ -1497,7 +1503,7 @@ Nagy fájlok kiszolgálásánál -- mint a bemutató alkalmazás letöltései --
 Az @fig:iras. ábra egy rekord írásának idejét mutatja aszerint, hogy egy tranzakcióban hány rekord kerül az adatbázisba.
 Egyenként, `insert`-tel írva egy `User` rekord 276~µs-ig tart, vagyis másodpercenként kb. 3600 rekord írható, és ennek szinte teljes egészét a tranzakció véglegesítése és az azzal járó fájlszinkronizálás teszi ki.
 Egy `insert_many` hívással 10~000 rekordot írva viszont csak 6,3~µs jut egy rekordra, ami 44-szeres gyorsulás.
-A `Book` rekordnál a különbség kisebb, 17-szeres (537~µs-ról 32~µs-ra), mert ott egy rekord kiírása már önmagában is drágább: a 15 indexbejegyzés mindegyike egy-egy beszúrás egy multimap táblába.
+A `Book` rekordnál a különbség kisebb, 17-szeres (537~µs-ról 32~µs-ra), mert ott egy rekord kiírása már önmagában is drágább: a kb. 15 indexbejegyzés mindegyike egy-egy beszúrás egy multimap táblába.
 Ez a mérés igazolja a bemutató alkalmazás döntését is, hogy a könyveket és a borítóképeket egy-egy `insert_many` hívással írja ki.
 
 #figure(
@@ -1584,7 +1590,7 @@ Az ideje viszont nagyjából egyenes arányban nő a találatok számával, mert
 Egy így betöltött rekord kb. kétszer annyiba kerül, mint a teljes bejárásban, amely a sortáblát sorban olvassa: 100%-nál az index 3,2~ms, az `all` 1,6~ms alatt adja vissza ugyanazt a 10~000 rekordot.
 Ezért az index kb. 50%-os találati aránynál veszíti el az előnyét az `all`-lal szemben, a `view_all`-lal szemben pedig már 20 és 50% között.
 
-Ez a bemutató alkalmazás keresésének tervezését is alátámasztja: egy szó eleje jellemzően kevés könyvre illeszkedik, így ott az index sokszorosan megtérül, a nyelv indexe viszont a könyvek nagy részére is illeszkedhet, és ilyenkor a teljes bejárásnál sem gyorsabb.
+Ez alátámasztja, hogy a bemutató alkalmazás keresése a szöveges feltételek indexét részesíti előnyben: egy szó eleje jellemzően kevés könyvre illeszkedik, így ott az index sokszorosan megtérül, a nyelv indexe viszont a könyvek nagy részére is illeszkedhet, és ilyenkor akár kétszer lassabb is a teljes bejárásnál.
 
 #pagebreak()
 
@@ -1602,10 +1608,10 @@ A Célkitűzésben feltett három kérdésre a mérések a következő válaszok
 A `release` profil négy beállítása úgy csökkentette a futtatható állomány méretét, hogy közben a program még gyorsabb is lett: a minimális szerver 909~KiB helyett 512~KiB, amelyből a szerver saját része -- a könyvtár a függőségeivel együtt -- csak 232~KiB.
 Az adatbázis-program ennél nagyobb, 1270~KiB, de ennek nagyobbik részét a `redb` tárolómotorja teszi ki.
 A szerver egy munkaszálon másodpercenként kb. 223~ezer, három munkaszálon 552~ezer kis kérést szolgál ki, induláskor 2,4~MiB memóriát használ, és ehhez egy tétlen kapcsolat csak 11,2~KiB-ot ad hozzá.
-Az adatbázisréteg tervezési döntései közül a kötegelt írás hatása a legnagyobb: az `insert_many` egy kis rekordot 44-szer gyorsabban ír ki, mint az egyenkénti `insert`.
+Az adatbázisrétegben az `insert_many` egy kis rekordot 44-szer gyorsabban ír ki, mint az egyenkénti `insert`.
 A zero-copy olvasás haszna a rekord méretétől függ: egyetlen kis rekordnál alig mérhető, a nagy rekordokból álló tábla bejárását viszont 2,7-szer gyorsítja.
-Az index kevés találatnál akár 60-szor gyorsabban válaszol, mint a teljes tábla bejárása, a találatok arányának növekedésével azonban elveszíti az előnyét.
-Mindez a bemutató alkalmazás kötegelt indexelését és a keresés indexválasztását is igazolja.
+Az index kevés találatnál 26--60-szor gyorsabban válaszol, mint a teljes tábla bejárása, a találatok arányának növekedésével azonban elveszíti az előnyét.
+Mindez igazolja a bemutató alkalmazás kötegelt indexelését, és azt, hogy a keresés a szöveges feltételeket részesíti előnyben.
 
 == Korlátok
 
