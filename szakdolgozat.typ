@@ -121,7 +121,7 @@ A könyvtárak gyakorlati használhatóságát egy publikus EPUB-kereső és -le
 
 == A megoldási mód
 
-A HTTP-szerver a nulláról készült, a smol aszinkron futtatókörnyezet építőelemeire (async-executor, async-io, async-net) építve.
+A HTTP-szerver a nulláról készült, a smol aszinkron futtatókörnyezet építőelemeire építve.
 A kérések elemzését a httparse, a protokoll típusait a http, a bájtpuffereket a bytes könyvtár biztosítja.
 Az adattárolásért egy saját adatbázisréteg felel, amely a redb beágyazott kulcs--érték tárolóra és az rkyv zero-copy szerializációs keretrendszerre épül.
 Az rkyv-nek köszönhetően a tárolt rekordok deszerializálás és másolás nélkül, közvetlenül Rust-struktúraként is olvashatók, a bájtokat csak validálni kell.
@@ -141,7 +141,7 @@ A felhasználói felület szerveroldalon renderelődik: az oldalakat builder-min
 
 == Elért eredmények
 
-Mindkét könyvtár elkészült, és tiny-http-server, illetve tiny-database néven a crates.io-n is elérhető, a bemutató alkalmazás pedig mindkettőre épül.
+Mindkét könyvtár elkészült, és tiny-http-server, illetve tiny-database néven a crates.io-n is elérhető.
 A mérések szerint a fordítási profil beállításai a minimális szerver futtatható állományát 909~KiB-ról 512~KiB-ra csökkentették úgy, hogy közben a program gyorsabb is lett.
 A szerver egy munkaszálon másodpercenként kb. 223~ezer, három munkaszálon 552~ezer kis kérést szolgál ki, induláskor 2,4~MiB memóriát használ, és ehhez egy tétlen kapcsolat csak 11,2~KiB-ot ad hozzá.
 Az adatbázisrétegben a kötegelt írás egy kis rekordot 44-szer gyorsabban ír ki, mint az egyenkénti, a zero-copy olvasás pedig a nagy rekordokból álló tábla bejárását 2,7-szer gyorsítja.
@@ -221,8 +221,6 @@ Nem célom más keretrendszerekkel versenyezni, ezért a mérések magára a ké
 #pagebreak()
 
 // ---------- Felhasznált technológiák ----------
-// terjedelem: kb. 4 oldal
-// itt az általános fogalom szerepeljen, a tervezési döntés a későbbi fejezetekben, előrehivatkozással
 
 = Felhasznált technológiák
 
@@ -314,7 +312,7 @@ Az operációs rendszer eseményfigyelő felületére épül (Linuxon ez az epol
         align: center + horizon,
         node(busy)[executor][a futtatható taskok sora],
         step[1\. `poll`],
-        node(white)[task][`Pending`: még nincs adat],
+        node(luma(225))[task][`Pending`: még nincs adat],
         step[2\. a kapcsolat és \ a `Waker` bejegyzése],
         node(idle)[reaktor][epoll, kqueue, IOCP],
         grid.cell(colspan: 5, pad(x: node-width / 2)[
@@ -370,10 +368,10 @@ A `redb` egy tisztán Rustban írt, beágyazott kulcs--érték tároló, amely A
 A táblái a fájl lapjaiból (page) felépülő, kulcs szerint rendezett B+-fák, amelyek copy-on-write módon változnak: egy író tranzakció nem írja felül a meglévő lapokat, hanem a módosítottakról és a fölöttük lévőkről egészen a gyökérig új példányt készít, a véglegesítés (commit) pedig egy lépésben az új gyökérre állítja át az adatbázist.
 Így egy olvasó tranzakció végig a megnyitásakor érvényes gyökérből, vagyis az adatbázis egy rögzített pillanatképéből olvas, ezért a `redb` egy író mellett tetszőleges számú olvasót enged, és az olvasóknak nem kell az íróra várniuk.
 A táblákat a nevük azonosítja, a multimap táblákban pedig egy kulcshoz értékek rendezett halmaza tartozik.
-Bájtszelet (`&[u8]`) típusú kulcsoknál a `redb` a kulcsokat bájtonként, lexikografikusan hasonlítja össze, és egy kulcstartomány ebben a sorrendben járható be, erre épül az adatbázisréteg kulcskódolása (lásd az adatbázisréteg @sec:kodolas. alfejezetét).
+Bájtszelet (`&[u8]`) típusú kulcsoknál a `redb` a kulcsokat bájtonként, lexikografikusan hasonlítja össze, és egy kulcstartomány ebben a sorrendben járható be, erre épül az adatbázisréteg kulcskódolása (lásd az adatbázisréteg @sec:kodolas alfejezetét).
 
-Kézenfekvő választás lett volna a széles körben használt SQLite is @sqlite, de a célom itt is egy tisztán Rustban írt, minél könnyebb megoldás volt.
-A SQLite C nyelven íródott, így Rustból csak FFI-n (foreign function interface) keresztül, C-fordítást igénylő függőséggel érhető el, és a programba egy teljes SQL-motor kerülne, holott az adatbázisrétegnek lekérdezőnyelvre nincs szüksége.
+Kézenfekvő választás lett volna a széles körben használt SQLite is @sqlite, de a célom itt is egy tisztán Rustban írt, minél könnyebb megoldás használata volt.
+Az SQLite C nyelven íródott, így Rustból csak FFI-n (foreign function interface) keresztül, C-fordítót igénylő függőséggel érhető el, és a programba egy teljes SQL-motor kerülne, holott az adatbázisrétegnek lekérdezőnyelvre nincs szüksége.
 A `redb` ráadásul típusos Rust API-t ad, amelynek helyes használatát a fordító ellenőrzi, míg egy SQL-lekérdezés hibája csak futásidőben derül ki.
 
 === Zero-copy szerializáció és az rkyv
@@ -383,13 +381,12 @@ A zero-copy szerializáció ehelyett úgy rendezi el a bájtokat, hogy azok áta
 Az `rkyv` @rkyv ehhez a `derive` makróval minden típushoz egy archivált párt generál (a `User` típushoz például egy `ArchivedUser`-t), amelynek memóriabeli elrendezése maga a tárolt formátum.
 Ebben a `String` helyén `ArchivedString`, a `Vec<T>` helyén `ArchivedVec` áll, az egészek pedig rögzített, alapértelmezés szerint little-endian bájtsorrenddel tárolódnak.
 Mivel egy közönséges mutató abszolút memóriacímet tartalmaz, amely minden betöltéskor más volna, az archivált típusok relatív eltolást tárolnak, vagyis azt, hogy az adat hány bájtnyira kezdődik a mező saját helyétől.
-Ez akárhová kerülnek is a bájtok, érvényes marad, így például az `ArchivedString` közvetlenül a pufferből, `&str`-ként olvasható.
-Egy sérült bájtsorozat eltolásai viszont a pufferen kívülre is mutathatnának, ezért az `rkyv` a `bytecheck` könyvtárral @bytecheck a hozzáférés előtt validálja a bájtokat, az ellenőrzés nélküli hozzáférés pedig `unsafe`.
+Ezért akárhová kerülnek is a bájtok, érvényesek maradnak, és így például az `ArchivedString` közvetlenül a pufferből, `&str`-ként olvasható.
+Egy sérült bájtsorozat eltolásai viszont a pufferen kívülre is mutathatnának, ezért az `rkyv` a `bytecheck` könyvtárral @bytecheck a hozzáférés előtt mindig validálja a bájtokat.
 
 #pagebreak()
 
 // ---------- A HTTP-szerver ----------
-// terjedelem: kb. 7 oldal
 
 = A HTTP-szerver
 
@@ -442,10 +439,10 @@ A @lst:pelda. kódrészlet egy teljes példán mutatja be a használatot: itt a 
   async fn route(request: Request<Body>) -> Response<Body> {
       match request.uri().path() {
           "/" => Response::new(Body::from("hello")),
-          _ => Response::builder()
-              .status(StatusCode::NOT_FOUND)
-              .body(Body::new())
-              .unwrap(),
+            _ => Response::builder()
+                .status(StatusCode::NOT_FOUND)
+                .body(Body::new())
+                .unwrap(),
       }
   }
 
@@ -515,8 +512,8 @@ Az olvasó és író adatfolyamok a task saját, lokális változói, így a sze
 
 Az újonnan elfogadott kapcsolatokon bekapcsolom a `TCP_NODELAY` opciót, amivel letiltom a Nagle-algoritmust @rfc9293.
 Ez az algoritmus a kisebb csomagokat visszatartja, amíg a korábban elküldött adatokra meg nem érkezik a nyugta, hogy több apró írást egy szegmensbe vonjon össze.
-A szerver azonban minden választ egy írással küld el, így nincs mit összevonni, a várakozás csak késleltetést okozna.
-Ha az opció beállítása mégsem sikerül, a kapcsolat ettől még működik, ezért ezt a hibát figyelmen kívül hagyom.
+A szerver minden választ egy írással küld el, így nincs mit összevonni, a várakozás csak késleltetést okozna.
+Ha az opciót valamiért nem sikerül beállítani, a kapcsolat attól még használható marad, ezért ezt a hibát nem kezelem.
 
 == A kérés beolvasása
 
@@ -728,7 +725,7 @@ Előzetes foglalás nélkül a puffer csak a ténylegesen megérkezett bájtokka
 Hátránya, hogy egy nagyobb törzs beolvasása közben a puffert többször is újra kell foglalni.
 
 Az összes korlát kapcsolatonként érvényes: az egyidejűleg nyitott kapcsolatok számát a szerver nem korlátozza, hanem minden elfogadott kapcsolathoz feltétel nélkül elindít egy új taskot.
-Legrosszabb esetben így minden kapcsolat a bemeneti korlátok mellett a legnagyobb válaszának megfelelő kimeneti puffert is lefoglalhatja, a kapcsolatok számának pedig nincs felső határa.
+Mivel a kapcsolatok száma nincs korlátozva, szélsőséges esetben akárhány kliens lefoglalhatja egyszerre a teljes bejövő adatkeretet és a legnagyobb válaszpuffer méretét is.
 Belső hálózaton vagy egy fordított proxy mögött, amely a kapcsolatok számát is korlátozhatja, ez kevésbé kritikus.
 Közvetlenül a nyilvános internetre kitett szerveren azonban egy globális kapcsolatszám-korlát többet érne bármelyik meglévő paraméter finomhangolásánál.
 
@@ -778,7 +775,6 @@ Az `unwrap` ezzel szemben azonnal és egyértelműen jelzi, ha a program egy bel
 #pagebreak()
 
 // ---------- Az adatbázisréteg ----------
-// terjedelem: kb. 7 oldal
 
 = Az adatbázisréteg
 
@@ -927,7 +923,7 @@ A kódolás a fájlformátum része, így bármilyen későbbi módosítása ér
 
 Az egész számok natív -- a legtöbb architektúrán little-endian -- ábrázolása önmagában nem rendezéstartó, mivel ebben a legkisebb helyi értékű bájt áll elöl.
 A @tbl:endian. táblázat bal oldalán látható, hogy egy `u16` mező 18, 256 és 300 értékei a natív bájtjaik alapján 256, 18, 300 sorrendbe kerülnének, így egy 0 és 100 közötti tartománylekérdezés mindhárom rekordot visszaadná.
-Az `enc` ezért az előjel nélküli egészeket big-endian sorrendben kódolja, ahol a legnagyobb helyi értékű bájt kerül előre, így a bájtok sorrendje megegyezik a számok nagyság szerinti sorrendjével.
+Az `enc` ezért az előjel nélküli egészeket big-endian sorrendben kódolja -- ahol a legnagyobb helyi értékű bájt kerül előre --, így a bájtok sorrendje megegyezik a számok nagyság szerinti sorrendjével.
 #figure(
   table(
     columns: 4,
@@ -1048,8 +1044,9 @@ A `find` valójában olyan tartománylekérdezés, amelynek alsó és felső hat
 
 #h(1.5em)
 
-Minden lekérdezés egyetlen olvasó tranzakcióban fut, amely a `redb` pillanatkép-izolációja miatt az adatbázis egy rögzített állapotát látja, így az indextábla és a sortábla a bejárás alatt végig összhangban van.
-Ha egy indexbejegyzés ennek ellenére nem létező rekordra mutat, az nem egy egyidejű törlés következménye, hanem sérült fájlé vagy elmaradt index-újraépítésé (lásd az @sec:sema. alfejezetet), ezért a könyvtár ilyenkor `Corrupt` hibát ad.
+A `redb` pillanatkép-izolációja miatt minden lekérdezés -- egyetlen olvasó tranzakcióban futva -- az adatbázis egy rögzített állapotát látja.
+Így az indextábla és a sortábla a bejárás alatt végig összhangban van.
+Ha egy indexbejegyzés ennek ellenére nem létező rekordra mutat, az nem egy egyidejű törlés következménye, hanem sérült fájlé vagy elmaradt index-újraépítésé (lásd az @sec:sema alfejezetet), ezért a könyvtár ilyenkor `Corrupt` hibát ad.
 
 A lekérdezések egy kész `Vec`-et adnak vissza, nem iterátort.
 Egy iterátornak ugyanis kölcsönöznie kellene az olvasó tranzakciót, így a hívónak a feldolgozás végéig életben kellene tartania azt, és a tranzakció élettartam-paramétere a publikus API-ban is megjelenne.
@@ -1064,7 +1061,8 @@ Ezért a `get`, a `find`, a `range` és az `all` mellett mindegyiknek van egy ze
 Az archivált rekord a `redb` lapjának bájtjaira mutat, ezért csak addig érvényes, amíg az olvasó tranzakció nyitva van.
 A `view*` metódusok ezért egy closure-t várnak, és azt még a nyitott tranzakción belül hívják meg az archivált rekorddal.
 A `view` a closure visszatérési értékét adja vissza: a `db.view::<User, _>(1, |user| user.name.to_string())` hívás csak a nevet másolja ki a sorból, a többi mezőt fel sem építi.
-A `view_find`, a `view_range` és a `view_all` a hagyományos változatokkal azonos sorrendben, rekordonként hívja meg a closure-t, amelynek nincs visszatérési értéke, így az eredményt a hívó egy saját változóba gyűjti:
+A `view_find`, a `view_range` és a `view_all` metódusok a hagyományos változatokkal azonos sorrendben, rekordonként hívják meg a closure-t.
+Mivel ezekben a closure-nek nincs visszatérési értéke, a hívónak egy saját változóba kell gyűjtenie az eredményt:
 
 ```rust
 let mut names = Vec::new();
@@ -1105,7 +1103,7 @@ Mivel a könyvtár sémaverziót nem tárol, a változást a hívónak kell jele
 
 Ha csak az `index_keys` változik, például egy index kulcsai ezentúl kisbetűsített értékből képződnek, a meglévő indextáblák még a régi kulcsokat tartalmazzák.
 Ilyenkor a `rebuild_indexes` metódust kell meghívni, amely egy tranzakcióban eldobja a típus összes indextábláját, majd a tárolt rekordokból újraépíti őket.
-Ezt a típus minden további írása előtt meg kell tenni, mert a felülírás és a törlés a régi bejegyzéseket az aktuális `index_keys` alapján keresi meg (lásd az @sec:iras. alfejezetet).
+Ezt a típus minden további írása előtt meg kell tenni, mert a felülírás és a törlés a régi bejegyzéseket az aktuális `index_keys` alapján keresi meg (lásd az @sec:iras alfejezetet).
 Enélkül a könyvtár az új kulcsokat próbálná törölni, a régiek pedig árva bejegyzésként a fájlban maradnának: hibás találatot adnának, vagy ha a rekordjuk közben törlődött, `Corrupt` hibát okoznának.
 
 Ha a rekordtípus szerkezete változik, a `migrate::<Old, New>` metódust kell lefuttatni.
@@ -1115,19 +1113,17 @@ Ez is egy tranzakcióban zajlik, így vagy minden rekord átalakul, vagy egyik s
 
 == Hibakezelés
 
-A könyvtár minden művelete a saját, a `thiserror` makrójával definiált `Error` típusával tér vissza.
-A `redb` különféle hibái egy-egy változatba csomagolva jutnak el a hívóhoz, a könyvtár saját hibái pedig a `Corrupt`, amely a sérült sor tábláját és azonosítóját tartalmazza, az `InvalidIndexName`, ha egy index neve pontot tartalmaz, és az `Encode`, ha egy rekord nem szerializálható.
-Az enum `#[non_exhaustive]`, így egy későbbi alverzióban új változat is felvehető anélkül, hogy a hívók kódja eltörne.
+A könyvtár műveletei a `thiserror` makróval definiált `Error` típussal térnek vissza.
+Ez egy-egy változatban továbbítja a `redb` hibáit, valamint tartalmazza a könyvtár saját hibáit is: a sérült sor tábláját és azonosítóját tároló `Corrupt`, a pontot tartalmazó indexnevet jelző `InvalidIndexName`, illetve a szerializálási hibát jelző `Encode` változatot.
+Az enum `#[non_exhaustive]` attribútumot kapott, így új hibaváltozatok törésmentesen adhatók hozzá a jövőben.
 
-Egy esetet szándékosan nem kezelek hibaként.
-A `redb` egy táblát csak akkor hoz létre, amikor egy író tranzakció először megnyitja, így egy friss adatbázisban az olvasás még nem létező táblát próbál megnyitni.
-Ez egy új fájlnál vagy egy még nem használt indexnél normális állapot, ezért a könyvtár csak ezt a hibát alakítja üres eredménnyé: a `get` ilyenkor `None`-t, a `contains` hamisat, a listázó lekérdezések üres vektort, a `count` pedig nullát ad.
-Minden más táblanyitási hiba, például ha a név alatt más típusú tábla szerepel, változatlanul jut el a hívóhoz.
+Egy esetet a könyvtár szándékosan nem kezel hibaként: mivel a `redb` csak az első íráskor hozza létre a táblákat, egy friss adatbázisban vagy még nem használt indexnél az olvasás nem létező táblát ér el.
+A könyvtár kizárólag ezt a hibát alakítja üres eredménnyé (`None`, `false`, üres vektor vagy `0`).
+Minden más táblanyitási hiba -- például típuseltérés esetén -- változatlanul jut el a hívóhoz.
 
 #pagebreak()
 
 // ---------- A bemutató alkalmazás ----------
-// terjedelem: kb. 5,25 oldal
 
 = A bemutató alkalmazás
 
@@ -1164,7 +1160,7 @@ Az alkalmazáson belül is csak egyetlen modul olvas EPUB-fájlt, a többi már 
 
 - `app`: a parancssori kapcsolók, a naplózás és az indítás;
 - `library`: az EPUB-fájlok beolvasása és indexelése az adatbázisba;
-- `router`: az útvonalválasztás, vagyis minden útvonal és a hozzá tartozó függvény (végpont) egy helyen;
+- `router`: az útvonalválasztás, vagyis minden útvonal és a hozzá tartozó függvény;
 - `pages`: az oldalak, amelyeknek HTML és JSON formájuk is van;
 - `files`: a borítókép, a letöltés és a stíluslap, amelyeknek csak egy formájuk van;
 - `reply`: a végpontok eredményét a `Reply` trait alakítja válasszá, amely a `None`-ból 404-es, a hibából naplózás után 500-as oldalt készít, így minden hiba egy helyen végződik.
@@ -1195,7 +1191,7 @@ Mivel csak a fájlnévtől függ, egy könyv minden újraindításkor ugyanazt a
 
 Az 53 bites csonkolásra a JSON-válaszok miatt van szükség.
 A JavaScript minden számot lebegőpontosan ábrázol, ezért a `Number.MAX_SAFE_INTEGER` ($2^53 - 1$) értéknél nagyobb egészeket már nem tudja pontosan beolvasni, így egy JavaScript-kliens hibás azonosítóval dolgozna.
-Ha két fájlnév mégis ugyanazt az azonosítót kapja, a második fájl kimarad, és erről figyelmeztetés kerül a naplóba, különben a második könyv felülírná az elsőt az adatbázisban.
+Ha két fájlnév mégis ugyanazt az azonosítót kapja, a második fájl kimarad, és erről figyelmeztetés kerül a naplóba.
 
 === Az adatbázis felépítése
 
@@ -1289,15 +1285,14 @@ A hibaoldalak is ugyanígy készülnek: a 404-es és az 500-as oldal csak a `sta
 A HTML-t a `build_html` könyvtár @build-html builder-mintájával állítom elő: az elemeket egymásra láncolt metódushívások (`with_attribute`, `with_html`, `with_paragraph`) építik fel, a végén pedig a `to_html_string` alakítja őket szöveggé.
 Sablonnyelvre és külön sablonfájlokra így nincs szükség, az oldalak szerkezete közönséges Rust-kód, amelyet a fordító ellenőriz.
 A könyvtár a beillesztett szövegben magától nem cseréli le a HTML-ben különleges jelentésű karaktereket (például a `<` jelet), a megjelenített adatok -- a cím, a szerzők, a leírás -- viszont mind az EPUB-fájlokból jönnek, amelyeket bárki elkészíthetett.
-Ezért minden ilyen szöveget a könyvtár `escape_html` függvényén vezetek át, mielőtt az oldalba kerül, így egy `<script>` elemet tartalmazó cím sem futtathat kódot a látogató böngészőjében (XSS).
+Ezért minden ilyen szöveget a könyvtár `escape_html` függvényén vezetek át, mielőtt az oldalba kerül, így egy `<script>` elemet tartalmazó cím sem futtathat kódot a látogató böngészőjében.
 
 === A stíluslap
 
 A megjelenésről egy saját, kb. 3,7~KiB-os stíluslap gondoskodik, amelyet az `include_bytes!` makró a futtatható állományba fordít, így a programmal együtt nem kell külön fájlt terjeszteni.
-A stíluslap osztály nélküli: egyetlen kivétellel, a gombnak formázott hivatkozással, közvetlenül a HTML-elemeket formázza, ezért az oldalak kódjába nem kell osztályneveket írni.
+A stíluslap osztály nélküli: közvetlenül a HTML-elemeket formázza, ezért az oldalak kódjába nem kell osztályneveket írni.
 A világos és a sötét téma között a böngésző beállítása (`prefers-color-scheme`) alapján, szintén szkript nélkül vált.
 Mivel minden oldal ugyanazt a stíluslapot használja, a böngésző egy napig újrakérés nélkül a gyorsítótárából veszi (`Cache-Control: public, max-age=86400`).
-Kész, osztály nélküli stíluslap, például a Simple.css vagy a Pico.css helyett azért írtam sajátot, mert ezek sokféle elemre és helyzetre felkészülnek, a saját viszont csak azt tartalmazza, amire az oldalaknak ténylegesen szükségük van.
 
 == Üzemeltetés
 
@@ -1311,8 +1306,6 @@ Ha az adatbázis nem olvasható, az oldal 503-as állapotkódot ad, így egy kü
 #pagebreak()
 
 // ---------- Mérések ----------
-// terjedelem: kb. 5 oldal
-// Az értékek a két mérőprojekt (tiny-http-server-bench, tiny-database-bench) results/*.tsv fájljaiból számolt mediánok.
 
 // a tengelyek osztásai a megadott értékeknél, magyarosan (0,5 és 10 000)
 #let osztasok(..values) = (
@@ -1350,8 +1343,10 @@ Az adatbázisréteg mérőprogramja egyetlen processzormagon fut, és az időt a
 Két rekordtípust használ: egy kis `User` rekordot, amely a @lst:user. kódrészletéhez hasonló, és egy nagy `Book` rekordot, amely a bemutató alkalmazás könyveit utánozza.
 Az előbbi átlagosan 45~bájtos, és 3 indexbejegyzése van, az utóbbi 1,6~KiB-os, és kb. 15 indexbejegyzése van, mert a szöveges mezőinek minden szava külön kulcs.
 A rekordok tartalmát egy rögzített kezdőértékű álvéletlenszám-generátor állítja elő, és egy tábla 10~000 rekordot tartalmaz, ami egy kis alkalmazás nagyságrendje.
-Az adatbázisfájlok az SSD-n jönnek létre, mert egy memóriában tárolt fájlrendszeren (tmpfs) a véglegesítéskor nem kellene semmit a lemezre szinkronizálni, így az írás a valósnál jóval gyorsabbnak tűnne.
-Egy körben a mérőprogram sok azonos műveletet hajt végre -- például 100~000 olvasást véletlenszerű azonosítókkal --, és ezek átlagos idejét jegyzi fel; az olvasásokat öt, az írásokat három körben mértem.
+Külön figyeltem arra, hogy az adatbázisfájlok ténylegesen SSD-n jöjjenek létre, ne pedig memóriában tárolt fájlrendszeren (`tmpfs`).
+Utóbbinál a véglegesítéskor elmaradna a lemezre szinkronizálás, így az írási műveletek a valósnál jóval gyorsabbnak tűnnének.
+Egy körben a mérőprogram sok azonos műveletet hajt végre -- például 100~000 olvasást véletlenszerű azonosítókkal --, és ezek átlagos idejét jegyzi fel.
+Az olvasásokat öt, az írásokat három körben mértem.
 Az ábrákon és a táblázatokban mindkét könyvtárnál az ismétlések mediánja szerepel, így egy-egy kiugró futás nem torzítja az eredményt.
 
 == A futtatható állomány mérete
@@ -1504,15 +1499,14 @@ Az @fig:iras. ábra egy rekord írásának idejét mutatja aszerint, hogy egy tr
 Egyenként, `insert`-tel írva egy `User` rekord 276~µs-ig tart, vagyis másodpercenként kb. 3600 rekord írható, és ennek szinte teljes egészét a tranzakció véglegesítése és az azzal járó fájlszinkronizálás teszi ki.
 Egy `insert_many` hívással 10~000 rekordot írva viszont csak 6,3~µs jut egy rekordra, ami 44-szeres gyorsulás.
 A `Book` rekordnál a különbség kisebb, 17-szeres (537~µs-ról 32~µs-ra), mert ott egy rekord kiírása már önmagában is drágább: a kb. 15 indexbejegyzés mindegyike egy-egy beszúrás egy multimap táblába.
-Ez a mérés igazolja a bemutató alkalmazás döntését is, hogy a könyveket és a borítóképeket egy-egy `insert_many` hívással írja ki.
 
 #figure(
   {
     let kotegek = (1, 10, 100, 1000, 10000)
     set text(size: 9pt)
     lq.diagram(
-      width: 10cm,
-      height: 3cm,
+      width: 12cm,
+      height: 4cm,
       xlabel: [rekordok tranzakciónként],
       ylabel: [µs/rekord],
       xscale: "log",
@@ -1585,17 +1579,16 @@ Az `all` ideje a találatok arányától függetlenül kb. 1,6~ms, hiszen mindig
 A `view_all` kevés találatnál ennek kevesebb mint a felével beéri (1%-nál 0,68~ms), mert minden rekordra csak a validálás jut, a deszerializálás pedig csak a találatokra.
 A találatok számával együtt viszont az ideje is nő, és 100%-nál már utoléri az `all`-t.
 
-Az index ott a leggyorsabb, ahol kevés rekord felel meg: 1%-nál 0,026~ms alatt válaszol, 60-szor gyorsabban, mint az `all`, és 26-szor gyorsabban, mint a `view_all`.
-Az ideje viszont nagyjából egyenes arányban nő a találatok számával, mert minden találathoz külön keresés kell a sortábla B+-fájában.
-Egy így betöltött rekord kb. kétszer annyiba kerül, mint a teljes bejárásban, amely a sortáblát sorban olvassa: 100%-nál az index 3,2~ms, az `all` 1,6~ms alatt adja vissza ugyanazt a 10~000 rekordot.
-Ezért az index kb. 50%-os találati aránynál veszíti el az előnyét az `all`-lal szemben, a `view_all`-lal szemben pedig már 20 és 50% között.
+Az index ott a leggyorsabb, ahol kevés rekord felel meg: 1%-os találati aránynál 0,026~ms alatt válaszol, ami 60-szor gyorsabb az `all`-nál és 26-szor a `view_all`-nál.
+A futásidő azonban egyenes arányban nő a találatok számával, mivel minden találathoz külön keresés szükséges a sortábla B+-fájában.
+Míg a teljes bejárás szekvenciálisan olvassa a sortáblát, az index alapú visszakeresés rekordonként nagyjából kétszer annyi időt igényel: 100%-os találati aránynál az index 3,2~ms, az `all` pedig 1,6~ms alatt adja vissza ugyanazt a 10~000 rekordot.
+Emiatt az index kb. 50%-os találati aránynál veszíti el az előnyét az `all`-lal szemben, a `view_all`-lal szemben pedig már 20 és 50% között.
 
 Ez alátámasztja, hogy a bemutató alkalmazás keresése a szöveges feltételek indexét részesíti előnyben: egy szó eleje jellemzően kevés könyvre illeszkedik, így ott az index sokszorosan megtérül, a nyelv indexe viszont a könyvek nagy részére is illeszkedhet, és ilyenkor akár kétszer lassabb is a teljes bejárásnál.
 
 #pagebreak()
 
 // ---------- Összefoglalás ----------
-// terjedelem: 1 oldal
 
 = Összefoglalás
 
@@ -1653,7 +1646,7 @@ Tudomásul veszem, hogy szakdolgozatomat a Szegedi Tudományegyetem a Diplomamun
 
 #v(1em)
 
-#par(first-line-indent: 0em)[Szeged, 2026. november 26.]
+#par(first-line-indent: 0em)[Szeged, 2026. november 30.]
 
 #v(1em)
 
