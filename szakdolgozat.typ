@@ -121,27 +121,27 @@ A könyvtárak gyakorlati használhatóságát egy publikus EPUB-kereső és -le
 
 == A megoldási mód
 
-A HTTP-szerver a nulláról készült, a smol aszinkron futtatókörnyezet építőelemeire építve.
-A kérések elemzését a httparse, a protokoll típusait a http, a bájtpuffereket a bytes könyvtár biztosítja.
-Az adattárolásért egy saját adatbázisréteg felel, amely a redb beágyazott kulcs--érték tárolóra és az rkyv zero-copy szerializációs keretrendszerre épül.
-Az rkyv-nek köszönhetően a tárolt rekordok deszerializálás és másolás nélkül, közvetlenül Rust-struktúraként is olvashatók, a bájtokat csak validálni kell.
+A HTTP-szerver a nulláról készült, a `smol` aszinkron futtatókörnyezet építőelemeire építve.
+A kérések elemzését a `httparse`, a protokoll típusait a `http`, a bájtpuffereket a `bytes` könyvtár biztosítja.
+Az adattárolásért egy saját adatbázisréteg felel, amely a `redb` beágyazott kulcs--érték tárolóra és az `rkyv` zero-copy szerializációs keretrendszerre épül.
+Az `rkyv`-nek köszönhetően a tárolt rekordok deszerializálás és másolás nélkül, közvetlenül Rust-struktúraként is olvashatók, a bájtokat csak validálni kell.
 A felhasználói felület szerveroldalon renderelődik: az oldalakat builder-mintán alapuló HTML-generátor állítja elő, a formázást egy saját stíluslap végzi, így kliensoldali JavaScriptre nincs szükség.
 
 == Alkalmazott eszközök, módszerek
 
 - Programozási nyelv: Rust
-- Aszinkron futtatókörnyezet: a smol építőelemei
-- HTTP-szerver: http, httparse, bytes
-- Adatbázis: redb, rkyv
-- Felhasználói felület: build_html, saját stíluslap
-- EPUB-feldolgozás: epub
-- JSON-kimenet: serde, serde_json
-- Mérések: wrk
+- Aszinkron futtatókörnyezet: a `smol` építőelemei
+- HTTP-szerver: `http`, `httparse`, `bytes`
+- Adatbázis: `redb`, `rkyv`
+- Felhasználói felület: `build_html`, saját stíluslap
+- EPUB-feldolgozás: `epub`
+- JSON-kimenet: `serde`, `serde_json`
+- Mérések: `wrk`
 - Verziókezelés: Git
 
 == Elért eredmények
 
-Mindkét könyvtár elkészült, és tiny-http-server, illetve tiny-database néven a crates.io-n is elérhető.
+Mindkét könyvtár elkészült, és `tiny-http-server`, illetve `tiny-database` néven a crates.io-n is elérhető.
 A mérések szerint a fordítási profil beállításai a minimális szerver futtatható állományát 909~KiB-ról 512~KiB-ra csökkentették úgy, hogy közben a program gyorsabb is lett.
 A szerver egy munkaszálon másodpercenként kb. 223~ezer, három munkaszálon 552~ezer kis kérést szolgál ki, induláskor 2,4~MiB memóriát használ, és ehhez egy tétlen kapcsolat csak 11,2~KiB-ot ad hozzá.
 Az adatbázisrétegben a kötegelt írás egy kis rekordot 44-szer gyorsabban ír ki, mint az egyenkénti, a zero-copy olvasás pedig a nagy rekordokból álló tábla bejárását 2,7-szer gyorsítja.
@@ -186,9 +186,9 @@ Dolgozatom célja egy olyan, Rust nyelven írt webes keretrendszer megtervezése
 
 #par(first-line-indent: 0em)[A munkám két fő területet ölel fel:]
 
-- *HTTP-szerver:* A hálózati réteget a nulláról írom meg, a smol aszinkron futtatókörnyezet építőelemeire építve.
-  A protokoll kezeléséhez csak három kis könyvtárat használok: a kérések elemzéséhez a httparse-ot, a protokoll alapvető típusainak leírásához a http-t, a bájtpufferekhez pedig a bytes-ot, így elkerülöm a nagy webes keretrendszerek többletterhét.
-- *Adatbázisréteg:* Az adatok tárolására saját adatbázisréteget készítek, amely a redb beágyazott kulcs--érték tárolóra és az rkyv zero-copy szerializációs keretrendszerre épül.
+- *HTTP-szerver:* A hálózati réteget a nulláról írom meg, a `smol` aszinkron futtatókörnyezet építőelemeire építve.
+  A protokoll kezeléséhez csak három kis könyvtárat használok: a kérések elemzéséhez a `httparse`-ot, a protokoll alapvető típusainak leírásához a `http`-t, a bájtpufferekhez pedig a `bytes`-ot, így elkerülöm a nagy webes keretrendszerek többletterhét.
+- *Adatbázisréteg:* Az adatok tárolására saját adatbázisréteget készítek, amely a `redb` beágyazott kulcs--érték tárolóra és az `rkyv` zero-copy szerializációs keretrendszerre épül.
   A tárolt rekordok deszerializálás és másolás nélkül, közvetlenül Rust-struktúraként is olvashatók: a nyers bájtokat csak validálni kell, új memóriaterületet nem kell foglalni számukra.
 
 #h(1.5em)
@@ -670,8 +670,8 @@ Az előbbi gyakori, mert a böngészők előre nyitnak tartalék kapcsolatokat, 
 Egy néma kapcsolat csak feleslegesen foglalja az erőforrásokat, ezért erre elég egy rövid türelmi idő.
 
 Ha viszont a kliens már megkezdte a küldést, egy lassabb hálózaton egy nagyobb törzs feltöltéséhez több időre is szüksége lehet.
-Mivel a 30 másodperces korlát a kérés egészére vonatkozik, nem pedig az egyes olvasási műveletekre, egy bájtonként csepegtető kliens sem tarthatja ennél tovább nyitva a kapcsolatot egy kérés ürügyén.
-Az időzítő minden új kérés kezdetekor újraindul, így egy aktív kapcsolat tetszőleges ideig életben maradhat, amíg két kérés között nem telik el 5 másodpercnél hosszabb szünet (@fig:idovonal. ábra).
+Mivel a 30~másodperces korlát a kérés egészére vonatkozik, nem pedig az egyes olvasási műveletekre, egy bájtonként csepegtető kliens sem tarthatja ennél tovább nyitva a kapcsolatot egy kérés ürügyén.
+Az időzítő minden új kérés kezdetekor újraindul, így egy aktív kapcsolat tetszőleges ideig életben maradhat, amíg két kérés között nem telik el 5~másodpercnél hosszabb szünet (@fig:idovonal. ábra).
 
 #figure(
   block(width: 100%, inset: 1em, stroke: 0.5pt + gray, {
@@ -768,7 +768,7 @@ Azt is el kellett döntenem, hogyan kezelem azokat az állapotokat, amelyek hely
 Ahol ezt a helyi logika vagy egy külső könyvtár dokumentált garanciája biztosítja, `unwrap` hívást használok, mellette egy rövid megjegyzéssel az indoklásról.
 Ilyen például a memóriában lévő `Vec` pufferbe történő írás, amely nem hiúsulhat meg, vagy a `httparse` sikeres elemzése, amely garantáltan kitölti a metódust, az útvonalat és a verziót.
 Ezzel szemben ahol a feltétel teljesülése egy másik függvény viselkedésén múlik -- és egy későbbi módosítás észrevétlenül elronthatja --, ott a `?` operátorral továbbadom a hibát.
-Így kezelem például a fejléc második elemzésének hibáját is: ez elvileg nem fordulhat elő, hiszen a hívó pontosan az első elemzés által kimért bájtokat vágta le, de ha egy későbbi változtatás miatt az elemző mégis hibát jelezne, a kliens szabályos `400`-as választ kap.
+Így kezelem például a fejléc második elemzésének hibáját is: ez elvileg nem fordulhat elő, hiszen a hívó pontosan az első elemzés által kimért bájtokat vágta le, de ha egy későbbi változtatás miatt az elemző mégis hibát jelezne, a kliens szabályos 400-as választ kap.
 A `?` operátort viszont nem használom gépiesen mindenhol, mert olyan elérhetetlen hibaágakat hozna létre, amelyeket egy teszt sem tudna lefedni, ráadásul egy valódi programhibát ártalmatlannak tűnő kliensoldali hibaválaszként rejtene el.
 Az `unwrap` ezzel szemben azonnal és egyértelműen jelzi, ha a program egy belső invariánsa sérült.
 
@@ -1134,7 +1134,7 @@ Minden más táblanyitási hiba -- például típuseltérés esetén -- változa
 A két könyvtár használhatóságát a `repub` nevű alkalmazással mutatom be @repub.
 Ez egy publikus weboldal, amely egy mappa EPUB-fájljait teszi kereshetővé és letölthetővé: a könyvek között metaadataik, például cím, szerző vagy kiadási év szerint lehet keresni, mindegyiknek saját oldala van a borítójával és a részleteivel, és innen maga a fájl is letölthető.
 Az oldal útvonalait a @tbl:utvonalak. táblázat foglalja össze.
-Minden oldal kétféle formában érhető el: a böngésző HTML-t kap, minden más kliens, például a curl vagy egy szkript, ugyanazon az útvonalon JSON-t.
+Minden oldal kétféle formában érhető el: a böngésző HTML-t kap, minden más kliens, például a `curl` vagy egy szkript, ugyanazon az útvonalon JSON-t.
 
 #figure(
   table(
@@ -1332,10 +1332,10 @@ A bemutató alkalmazást nem mértem külön, hiszen a teljesítményét ugyanez
 #h(1.5em)
 
 A HTTP-szerver mérőprogramja egy minimális szerver, amely a `/` útvonalon egy 13~bájtos (`Hello, World!`), a `/large` útvonalon pedig egy 1~MiB-os törzsű választ ad.
-A terhelést a wrk @wrk állítja elő: megadott számú kapcsolatot nyit, mindegyiken folyamatosan küldi a kéréseket, mindig megvárva az előző választ, közben pedig méri az áteresztőképességet.
-Mivel a wrk és a szerver ugyanazon a gépen fut, a forgalmuk a helyi loopbacken zajlik, és a processzoron is osztoznak.
-Hogy ne zavarják egymást, a `taskset` paranccsal külön magokra kötöttem őket: a szerver munkaszálai legfeljebb három mag egy-egy hardveres szálán futnak, a wrk pedig a másik három mag mind a hat szálát megkapja.
-Így három munkaszálnál is a szerver a szűk keresztmetszet: 280% körüli processzorhasználattal szinte teljesen kihasználja a három magot, a wrk viszont egy próbamérés szerint a hat szálának csak kb. 60%-át.
+A terhelést a `wrk` @wrk állítja elő: megadott számú kapcsolatot nyit, mindegyiken folyamatosan küldi a kéréseket, mindig megvárva az előző választ, közben pedig méri az áteresztőképességet.
+Mivel a `wrk` és a szerver ugyanazon a gépen fut, a forgalmuk a helyi loopbacken zajlik, és a processzoron is osztoznak.
+Hogy ne zavarják egymást, a `taskset` paranccsal külön magokra kötöttem őket: a szerver munkaszálai legfeljebb három mag egy-egy hardveres szálán futnak, a `wrk` pedig a másik három mag mind a hat szálát megkapja.
+Így három munkaszálnál is a szerver a szűk keresztmetszet: 280% körüli processzorhasználattal szinte teljesen kihasználja a három magot, a `wrk` viszont egy próbamérés szerint a hat szálának csak kb. 60%-át.
 Minden beállításhoz új szerverfolyamatot indítottam, amelyet 1~másodpercig bemelegítettem, majd 5~másodpercig mértem, és a teljes sorozatot háromszor futtattam le egymás után.
 A memóriát a szerverfolyamat rezidens memóriájával (RSS) mértem, amelyet a Linux a `/proc` fájlrendszerben tesz közzé: terhelés alatt a futás közbeni csúcsértéket, tétlen kapcsolatoknál pedig az aktuális értéket olvastam ki, miután egy külön kliensprogram megnyitotta a kapcsolatokat.
 
@@ -1395,7 +1395,7 @@ Az 1~MiB-os válasznál a különbség a mérés szórásán belül van, mert ot
 === Áteresztőképesség
 
 Az @fig:atereszto. ábra a szerver áteresztőképességét mutatja a kapcsolatok és a munkaszálak számának függvényében.
-A kis válasznál egy munkaszál legfeljebb kb. 223~ezer kérést szolgál ki másodpercenként, három munkaszál pedig 552 ezret, vagyis 2,5-szer annyit.
+A kis válasznál egy munkaszál legfeljebb kb. 223~ezer kérést szolgál ki másodpercenként, három munkaszál pedig 552~ezret, vagyis 2,5-szer annyit.
 Egy kérés kiszolgálása egy szálon kb. 4,5~µs processzoridőbe kerül, három szálon 5,1~µs-ba, így a szálak a közös executor ellenére is csak kevéssé lassítják egymást, hiszen a kapcsolatok között nincs megosztott, zárolást igénylő állapot.
 A csúcsot 64--256 kapcsolatnál éri el a szerver: kevesebb kapcsolatnál a kérések oda-vissza útja korlátoz, hiszen egy kapcsolaton egyszerre csak egy kérés lehet úton, több kapcsolatnál pedig a kérésenkénti processzoridő nő.
 
@@ -1441,7 +1441,7 @@ A csúcsot 64--256 kapcsolatnál éri el a szerver: kevesebb kapcsolatnál a ké
 ) <fig:atereszto>
 
 A nagy válasznál egy szál másodpercenként kb. 5--6~GiB-ot küld ki, három szál legfeljebb 15,8~GiB-ot.
-Itt a válasz másolása a szűk keresztmetszet: a szerver a törzset a kimeneti pufferébe, a rendszerhívás onnan a kernel pufferébe, a wrk pedig a saját memóriájába másolja.
+Itt a válasz másolása a szűk keresztmetszet: a szerver a törzset a kimeneti pufferébe, a rendszerhívás onnan a kernel pufferébe, a `wrk` pedig a saját memóriájába másolja.
 
 === Memóriahasználat
 
